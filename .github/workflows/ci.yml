@@ -1,0 +1,39 @@
+# Pipeline de integración continua (T-08).
+# Corre en cada pull request y en cada cambio a main.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  compilar-y-probar:
+    name: Compilar y probar (.NET 10)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Restaurar paquetes
+        run: dotnet restore MscRbac.slnx
+      - name: Compilar
+        run: dotnet build MscRbac.slnx --no-restore --configuration Release
+      - name: Pruebas unitarias
+        run: dotnet test MscRbac.slnx --no-build --configuration Release --logger "console;verbosity=normal"
+
+  buscar-secretos:
+    name: Buscar secretos en el código (SEC-04, CP-48)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_CONFIG: .gitleaks.toml
