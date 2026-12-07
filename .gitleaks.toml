@@ -1,0 +1,16 @@
+# Reglas del escáner de secretos (SEC-04: ningún secreto en el repositorio).
+# Usa las reglas estándar de gitleaks y agrega una propia para cadenas de conexión con contraseña.
+title = "MSC RBAC - escáner de secretos"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "cadena-conexion-con-contrasena"
+description = "Cadena de conexión con contraseña escrita en el código (CP-48)"
+regex = '''(?i)\b(password|pwd)\s*=\s*[^;"'\s%<>]{6,}'''
+keywords = ["password", "pwd"]
+
+[allowlist]
+description = "Ejemplos de documentación sin contraseña real"
+regexes = ['''AQUI_LA_CONTRASE''']
