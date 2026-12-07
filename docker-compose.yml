@@ -1,0 +1,26 @@
+# Ambiente local: SQL Server, Redis y buzón de correo de prueba.
+# La contraseña de SQL Server se toma del archivo .env (que NO se sube al repositorio).
+services:
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: ${SQL_SA_PASSWORD:?Defina SQL_SA_PASSWORD en el archivo .env}
+    ports:
+      - "1433:1433"
+    volumes:
+      - sqldata:/var/opt/mssql   # los datos persisten al reiniciar (criterio A2)
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+
+  correo:
+    image: axllent/mailpit:latest   # buzón de prueba: http://localhost:8025
+    ports:
+      - "8025:8025"
+      - "1025:1025"
+
+volumes:
+  sqldata:

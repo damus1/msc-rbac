@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <!-- Los secretos (contraseña de SQL Server) van en user-secrets o en variables de entorno, nunca en el repositorio (SEC-04). -->
+    <UserSecretsId>msc-rbac-api-g08</UserSecretsId>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Msc.Rbac.Infrastructure\Msc.Rbac.Infrastructure.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="FastEndpoints" Version="7.0.1" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Los scripts de base de datos viajan junto a la API para que se apliquen al arrancar. -->
+    <None Include="..\..\database\**\*.sql" LinkBase="database" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

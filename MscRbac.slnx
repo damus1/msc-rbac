@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Msc.Rbac.Domain/Msc.Rbac.Domain.csproj" />
+    <Project Path="src/Msc.Rbac.Infrastructure/Msc.Rbac.Infrastructure.csproj" />
+    <Project Path="src/Msc.Rbac.Api/Msc.Rbac.Api.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Msc.Rbac.Domain.Tests/Msc.Rbac.Domain.Tests.csproj" />
+  </Folder>
+</Solution>

@@ -1,0 +1,13 @@
+{
+  "profiles": {
+    "Msc.Rbac.Api": {
+      "commandName": "Project",
+      "launchBrowser": true,
+      "launchUrl": "api/salud",
+      "applicationUrl": "http://localhost:5080",
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development"
+      }
+    }
+  }
+}
