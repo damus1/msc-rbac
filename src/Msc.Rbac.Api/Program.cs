@@ -2,6 +2,8 @@ using FastEndpoints;
 using Microsoft.Data.SqlClient;
 using Msc.Rbac.Infrastructure.Datos;
 using StackExchange.Redis;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Msc.Rbac.Infrastructure.Acceso; 
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -11,12 +13,27 @@ var cadenaSql = builder.Configuration.GetConnectionString("Sql")
     ?? throw new InvalidOperationException("Falta ConnectionStrings:Sql (ver docs/DESARROLLO.md).");
 var cadenaRedis = builder.Configuration.GetConnectionString("Redis") ?? "localhost:6379";
 
-builder.Services.AddSingleton<IConnectionMultiplexer>(_ =>
-    ConnectionMultiplexer.Connect($"{cadenaRedis},abortConnect=false"));
-builder.Services.AddSingleton(new FabricaConexiones(
+builder.Services.AddSingleton<IConnectionMultiplexer>(_ =>                        
+    ConnectionMultiplexer.Connect($"{cadenaRedis},abortConnect=false"));           
+builder.Services.AddSingleton(new FabricaConexiones(                              
     new SqlConnectionStringBuilder(cadenaSql) { InitialCatalog = "SecurityNetDemo" }.ConnectionString));
 
-builder.Services.AddAuthentication();
+builder.Services.AddSingleton<IRepositorioCuentas, RepositorioCuentas>();
+builder.Services.AddSingleton<ServicioIngreso>();
+
+builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
+    .AddCookie(o =>
+    {
+        o.Cookie.Name = "msc_sesion";
+        o.Cookie.HttpOnly = true; // NO permitir acceso desde JS 
+        o.Cookie.SecurePolicy = CookieSecurePolicy.Always; // Solo HTTPS
+        o.Cookie.SameSite = SameSiteMode.Strict; // No enviar la cookie a otros sitios
+        o.ExpireTimeSpan = TimeSpan.FromMinutes(30); // La cookie expira en 30 minutos
+        o.SlidingExpiration = true; // Si el usuario está activo, la cookie se renueva
+        o.Events.OnRedirectToLogin = c => { c.Response.StatusCode = 401; return Task.CompletedTask; }; // No redirigir a /login, solo devolver 401
+        o.Events.OnRedirectToAccessDenied = c => { c.Response.StatusCode = 403; return Task.CompletedTask; }; // No redirigir a /acceso-denegado, solo devolver 403
+    });
+
 builder.Services.AddAuthorization();
 builder.Services.AddFastEndpoints();
 
@@ -37,8 +54,4 @@ app.UseFastEndpoints();
 
 app.Run();
 
-/// <summary>Entrega conexiones a la base SecurityNetDemo.</summary>
-public sealed class FabricaConexiones(string cadena)
-{
-    public SqlConnection Crear() => new(cadena);
-}
+

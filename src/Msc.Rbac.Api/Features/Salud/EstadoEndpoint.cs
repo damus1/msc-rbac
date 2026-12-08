@@ -1,6 +1,7 @@
 using FastEndpoints;
 using Microsoft.Data.SqlClient;
 using StackExchange.Redis;
+using Msc.Rbac.Infrastructure.Datos;
 
 namespace Msc.Rbac.Api.Features.Salud;
 

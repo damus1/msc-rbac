@@ -23,6 +23,7 @@ public sealed partial class InicializadorBaseDatos(string cadenaConexion, string
         "rbac/001_esquema.sql",
         "rbac/002_bitacora.sql",
         "rbac/003_datos_semilla.sql",
+        "rbac/004_cuentas_prueba.sql"
     ];
 
     [GeneratedRegex(@"^\s*GO\s*(?:--.*)?$", RegexOptions.Multiline | RegexOptions.IgnoreCase)]
