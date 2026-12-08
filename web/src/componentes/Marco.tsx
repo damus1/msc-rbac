@@ -26,7 +26,11 @@ export function Marco({ sesion, vista, onVista, onSalir, children }: Props) {
         </div>
         <nav className="menu" aria-label="Menú principal">
           {MENU.filter((m) => esAdmin || !m.soloAdmin).map((m) => (
-            <button key={m.vista} aria-current={vista === m.vista ? 'page' : undefined} onClick={() => onVista(m.vista)}>
+            <button
+              key={m.vista}
+              aria-current={vista === m.vista ? 'page' : undefined}
+              onClick={() => onVista(m.vista)}
+            >
               {m.texto}
             </button>
           ))}
@@ -34,7 +38,9 @@ export function Marco({ sesion, vista, onVista, onSalir, children }: Props) {
         <div className="yo">
           <strong>{sesion.nombre}</strong>
           <span>{esAdmin ? 'Administrador TI' : 'Colaborador'}</span>
-          <button className="btn sec" onClick={onSalir}>Cerrar sesión</button>
+          <button className="btn sec" onClick={onSalir}>
+            Cerrar sesión
+          </button>
         </div>
       </aside>
       <main className="contenido">{children}</main>

@@ -37,9 +37,21 @@ export interface PermisoEfectivo {
 
 /** Error de negocio con su código del catálogo ERR-01 a ERR-16 del informe. */
 export class ErrorApi extends Error {
-  constructor(public codigo: string, mensaje: string, public estadoHttp = 400) {
+  constructor(
+    public codigo: string,
+    mensaje: string,
+    public estadoHttp = 400,
+  ) {
     super(mensaje);
   }
+}
+
+/** Correo que la API simulada "envía" (solo modo de prueba). */
+export interface CorreoSimulado {
+  para: string;
+  asunto: string;
+  token: string;
+  tipo: 'activar' | 'restablecer';
 }
 
 export interface Api {
@@ -47,11 +59,17 @@ export interface Api {
   salir(): Promise<void>;
   solicitarAcceso(usuario: string): Promise<void>;
   activarCuenta(token: string, contrasena: string): Promise<void>;
+  /** HU18: pide un enlace nuevo de activación (el anterior venció). Siempre responde igual (no enumeración). */
+  reenviarActivacion(usuario: string): Promise<void>;
+  /** HU18: pide un enlace para crear una contraseña nueva. Siempre responde igual (no enumeración). */
+  recuperarContrasena(usuario: string): Promise<void>;
+  /** HU18: crea la contraseña nueva con el enlace de recuperación. También desbloquea la cuenta. */
+  restablecerContrasena(token: string, contrasena: string): Promise<void>;
   listarSolicitudes(): Promise<Solicitud[]>;
   aprobarSolicitud(id: number, idPerfil: number): Promise<void>;
   rechazarSolicitud(id: number): Promise<void>;
   listarPerfiles(): Promise<Perfil[]>;
   misPermisos(): Promise<PermisoEfectivo[]>;
   /** Solo en modo simulado: correos enviados, para probar el enlace sin servidor de correo. */
-  buzonSimulado?(): { para: string; asunto: string; token: string }[];
+  buzonSimulado?(): CorreoSimulado[];
 }

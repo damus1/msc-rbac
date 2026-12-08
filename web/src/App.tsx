@@ -1,26 +1,49 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { api, Sesion, usandoSimulada } from './api';
 import { Marco, Vista } from './componentes/Marco';
 import { ActivarCuenta } from './paginas/ActivarCuenta';
 import { Ingreso } from './paginas/Ingreso';
 import { MisPermisos } from './paginas/MisPermisos';
+import { PedirEnlace } from './paginas/PedirEnlace';
 import { SolicitarAcceso } from './paginas/SolicitarAcceso';
 import { Solicitudes } from './paginas/Solicitudes';
 
-type Publica = 'ingreso' | 'solicitar' | 'activar';
+type Publica = 'ingreso' | 'solicitar' | 'activar' | 'restablecer' | 'recuperar' | 'reenviar';
 
-// El enlace del correo llega como /#activar=<token>
-const tokenDelEnlace = () => {
-  const m = location.hash.match(/^#activar=(.+)$/);
-  return m ? decodeURIComponent(m[1]) : '';
-};
+// Los correos traen el token en el fragmento: /#activar=<token> o /#restablecer=<token>
+function leerEnlace(): { modo: 'activar' | 'restablecer'; token: string } | null {
+  const m = location.hash.match(/^#(activar|restablecer)=(.+)$/);
+  return m ? { modo: m[1] as 'activar' | 'restablecer', token: decodeURIComponent(m[2]) } : null;
+}
 
 export default function App() {
   const [sesion, setSesion] = useState<Sesion | null>(null);
-  const [publica, setPublica] = useState<Publica>(tokenDelEnlace() ? 'activar' : 'ingreso');
+  const [enlace, setEnlace] = useState(leerEnlace);
+  const [publica, setPublica] = useState<Publica>(enlace?.modo ?? 'ingreso');
   const [vista, setVista] = useState<Vista>('mis-permisos');
 
-  const aviso = usandoSimulada && <div className="banda-prueba">Modo de prueba: datos simulados en el navegador (sin API).</div>;
+  // Si se abre un enlace con el portal ya cargado (por ejemplo, desde el buzón de prueba).
+  useEffect(() => {
+    const alCambiar = () => {
+      const e = leerEnlace();
+      if (!e) return;
+      setEnlace(e);
+      setSesion(null);
+      setPublica(e.modo);
+    };
+    window.addEventListener('hashchange', alCambiar);
+    return () => window.removeEventListener('hashchange', alCambiar);
+  }, []);
+
+  const volverAlIngreso = () => {
+    history.replaceState(null, '', location.pathname);
+    setEnlace(null);
+    setPublica('ingreso');
+  };
+
+  const aviso = usandoSimulada && (
+    <div className="banda-prueba">Modo de prueba: datos simulados en el navegador (sin API).</div>
+  );
 
   if (!sesion) {
     return (
@@ -34,10 +57,23 @@ export default function App() {
             }}
             onSolicitar={() => setPublica('solicitar')}
             onActivar={() => setPublica('activar')}
+            onOlvido={() => setPublica('recuperar')}
+            onReenviar={() => setPublica('reenviar')}
           />
         )}
-        {publica === 'solicitar' && <SolicitarAcceso onVolver={() => setPublica('ingreso')} />}
-        {publica === 'activar' && <ActivarCuenta tokenInicial={tokenDelEnlace()} onVolver={() => { history.replaceState(null, '', ' '); setPublica('ingreso'); }} />}
+        {publica === 'solicitar' && <SolicitarAcceso onVolver={volverAlIngreso} />}
+        {(publica === 'activar' || publica === 'restablecer') && (
+          <ActivarCuenta
+            key={`${publica}-${enlace?.token ?? ''}`}
+            modo={publica}
+            tokenInicial={enlace?.modo === publica ? enlace.token : ''}
+            onVolver={volverAlIngreso}
+            onPedirOtro={() => setPublica(publica === 'activar' ? 'reenviar' : 'recuperar')}
+          />
+        )}
+        {(publica === 'recuperar' || publica === 'reenviar') && (
+          <PedirEnlace key={publica} motivo={publica} onVolver={volverAlIngreso} />
+        )}
       </>
     );
   }
