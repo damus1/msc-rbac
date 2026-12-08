@@ -22,7 +22,7 @@ builder.Services.AddFastEndpoints();
 
 var app = builder.Build();
 
-if (app.Configuration.GetValue("BaseDatos:InicializarAlArrancar", true))
+if (app.Configuration.GetValue("BaseDatos:InicializarAlArrancar", false))
 {
     var inicializador = new InicializadorBaseDatos(
         cadenaSql,

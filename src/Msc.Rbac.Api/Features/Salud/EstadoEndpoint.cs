@@ -4,7 +4,7 @@ using StackExchange.Redis;
 
 namespace Msc.Rbac.Api.Features.Salud;
 
-public sealed record EstadoResponse(string Sql, string Redis, int Colaboradores, int PermisosEfectivos, DateTime HoraServidorUtc);
+public sealed record EstadoResponse(string Sql, string Redis, DateTime HoraServidorUtc);
 
 /// <summary>GET /api/salud: confirma que la API llega a SQL Server y a Redis (sirve para el manual de despliegue).</summary>
 public sealed class EstadoEndpoint(FabricaConexiones conexiones, IConnectionMultiplexer redis) : EndpointWithoutRequest<EstadoResponse>
@@ -18,22 +18,18 @@ public sealed class EstadoEndpoint(FabricaConexiones conexiones, IConnectionMult
     public override async Task HandleAsync(CancellationToken ct)
     {
         string estadoSql;
-        int colaboradores = 0, permisos = 0;
         try
         {
             await using var cn = conexiones.Crear();
             await cn.OpenAsync(ct);
             await using var cmd = new SqlCommand(
-                "SELECT (SELECT COUNT(*) FROM rbac.colaborador), (SELECT COUNT(*) FROM rbac.permiso_efectivo)", cn);
-            await using var lector = await cmd.ExecuteReaderAsync(ct);
-            await lector.ReadAsync(ct);
-            colaboradores = lector.GetInt32(0);
-            permisos = lector.GetInt32(1);
+                "SELECT 1", cn);
+            await cmd.ExecuteScalarAsync(ct);
             estadoSql = "OK";
         }
         catch (Exception)
         {
-            estadoSql = "SIN CONEXIÓN"; // sin detalles internos (SEC-05)
+            estadoSql = "SIN CONEXIÓN"; // sin detalles internos (SEC-06)
         }
 
         string estadoRedis;
@@ -47,6 +43,6 @@ public sealed class EstadoEndpoint(FabricaConexiones conexiones, IConnectionMult
             estadoRedis = "SIN CONEXIÓN";
         }
 
-        await Send.OkAsync(new EstadoResponse(estadoSql, estadoRedis, colaboradores, permisos, DateTime.UtcNow), ct);
+        await Send.OkAsync(new EstadoResponse(estadoSql, estadoRedis, DateTime.UtcNow), ct);
     }
 }

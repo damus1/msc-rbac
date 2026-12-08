@@ -61,7 +61,7 @@ Abrir en el navegador: <http://localhost:5080/api/salud>
 Resultado esperado:
 
 ```json
-{ "sql": "OK", "redis": "OK", "colaboradores": 6, "permisosEfectivos": 9, "horaServidorUtc": "..." }
+{ "sql": "OK", "redis": "OK", "horaServidorUtc": "..." }
 ```
 
 ## 6. Volver a empezar desde cero
