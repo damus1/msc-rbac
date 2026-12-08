@@ -1,6 +1,7 @@
 import { FormEvent, useState } from 'react';
 import { api } from '../api';
-import { Mensaje, textoDeError } from '../componentes/Mensaje';
+import { Mensaje } from '../componentes/Mensaje';
+import { textoDeError } from '../componentes/textoDeError';
 
 // Pantalla 2 · Solicitar acceso (HU15, RF-15). Solo personas que están en el directorio (ERR-01).
 export function SolicitarAcceso({ onVolver }: { onVolver: () => void }) {
@@ -28,7 +29,10 @@ export function SolicitarAcceso({ onVolver }: { onVolver: () => void }) {
     <div className="pantalla-centrada">
       <form className="tarjeta formulario" onSubmit={enviar} noValidate>
         <h1>Solicitar acceso</h1>
-        <p className="mut">Use el mismo usuario con que inicia sesión en su computador. TI revisará su solicitud y le enviará un enlace por correo.</p>
+        <p className="mut">
+          Use el mismo usuario con que inicia sesión en su computador. TI revisará su solicitud y le enviará un enlace
+          por correo.
+        </p>
         {listo ? (
           <Mensaje tipo="ok" texto="Solicitud enviada. Recibirá un correo cuando TI la apruebe." />
         ) : (
@@ -38,10 +42,14 @@ export function SolicitarAcceso({ onVolver }: { onVolver: () => void }) {
               <input value={usuario} onChange={(e) => setUsuario(e.target.value)} autoFocus />
             </label>
             {error && <Mensaje tipo="error" texto={error} />}
-            <button className="btn" disabled={cargando}>{cargando ? 'Enviando…' : 'Enviar solicitud'}</button>
+            <button className="btn" disabled={cargando}>
+              {cargando ? 'Enviando…' : 'Enviar solicitud'}
+            </button>
           </>
         )}
-        <button type="button" className="link" onClick={onVolver}>← Volver al ingreso</button>
+        <button type="button" className="link" onClick={onVolver}>
+          ← Volver al ingreso
+        </button>
       </form>
     </div>
   );

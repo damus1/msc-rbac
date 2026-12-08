@@ -2,7 +2,8 @@
 
 Endpoints que el portal (`web/`) espera de la API .NET. El portal ya funciona con una API
 simulada que aplica estas mismas reglas (`web/src/api/simulado.ts`). Para conectarlo a la API
-real basta con poner `VITE_API_SIMULADA=false` en `web/.env.local`.
+real basta con poner `VITE_API_SIMULADA=false` en `web/.env.local` (o borrar esa línea: la API simulada
+solo se usa cuando dice exactamente `true`).
 
 ## Reglas generales
 
@@ -26,13 +27,27 @@ real basta con poner `VITE_API_SIMULADA=false` en `web/.env.local`.
 | `POST /api/solicitudes-acceso/{id}/aprobar` | ADMINISTRADOR_TI | `{ idPerfil }` | `204` (crea cuenta PENDIENTE_ACTIVACION, asigna perfil, envía enlace, evento ACCESO_APROBADO) | ERR-04 aprobar lo que creó (403), ERR-05 cambió (409), ERR-06 perfil desactivado |
 | `POST /api/solicitudes-acceso/{id}/rechazar` | ADMINISTRADOR_TI | — | `204` | ERR-04, ERR-05 |
 | `POST /api/cuentas/activar` | Público (con token) | `{ token, contrasena }` | `204` (cuenta ACTIVA, solo se guarda el hash) | ERR-15 enlace usado o vencido, ERR-16 contraseña débil |
+| `POST /api/cuentas/reenviar-activacion` | Público | `{ usuario }` | `202` siempre (si la cuenta está PENDIENTE_ACTIVACION invalida el enlace anterior y envía uno nuevo) | — (no revela si el usuario existe) |
+| `POST /api/cuentas/recuperar` | Público | `{ usuario }` | `202` siempre (si la cuenta está ACTIVA o BLOQUEADA envía un enlace de recuperación) | — (no revela si el usuario existe) |
+| `POST /api/cuentas/restablecer` | Público (con token) | `{ token, contrasena }` | `204` (guarda el hash nuevo, reinicia los intentos fallidos y desbloquea la cuenta, evento CONTRASENA_RESTABLECIDA) | ERR-15, ERR-16 |
+| `GET /api/auth/sesion` | Con sesión | — | `200 { usuario, nombre, rol }` | 401 si no hay sesión |
 | `GET /api/perfiles` | ADMINISTRADOR_TI | — | `200 [{ id, nombre, departamento, version, activo }]` | 401, 403 |
 | `GET /api/mis-permisos` | Con sesión | — | `200 [{ sistema, perfil, origen, detalle, vence }]` | 401 |
 
 `origen` es `PERFIL`, `EXCEPCION` o `MIGRADO`. `vence` es una fecha ISO o `null`.
 
-## Enlace del correo
+## Enlaces del correo
 
-El correo de activación lleva un enlace al portal con el token en el fragmento:
-`http://localhost:5173/#activar=<token>`. El portal lo lee y abre la pantalla "Crear su contraseña".
+Los correos llevan un enlace al portal con el token en el fragmento:
+
+- Activación (HU17): `http://localhost:5173/#activar=<token>` → pantalla "Crear su contraseña".
+- Recuperación (HU18): `http://localhost:5173/#restablecer=<token>` → pantalla "Crear una contraseña nueva".
+
 El token se guarda en la base solo como hash (RI-09), vence a los 15 minutos y sirve una vez.
+Un token de activación no sirve para restablecer, ni al revés (columna `tipo` A o R en `rbac.enlace_un_uso`).
+
+## Respuesta genérica (no enumeración)
+
+`reenviar-activacion` y `recuperar` responden **siempre** `202`, con el mismo tiempo de respuesta aproximado,
+exista o no el usuario. El portal muestra: "Si el usuario corresponde a una cuenta del portal, recibirá un correo".
+Así nadie puede usar esas pantallas para averiguar qué usuarios tienen cuenta (SEC-05).

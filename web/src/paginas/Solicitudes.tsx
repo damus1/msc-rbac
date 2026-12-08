@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
-import { api, Perfil, Solicitud, usandoSimulada } from '../api';
-import { Mensaje, textoDeError } from '../componentes/Mensaje';
+import { api, Perfil, Solicitud } from '../api';
+import { BuzonPrueba } from '../componentes/BuzonPrueba';
+import { Mensaje } from '../componentes/Mensaje';
+import { textoDeError } from '../componentes/textoDeError';
 
 // Pantalla 4 · Aprobación de solicitudes (HU16, RF-15). Al aprobar se asigna un perfil inicial y se envía el enlace.
 export function Solicitudes() {
@@ -27,7 +29,10 @@ export function Solicitudes() {
     const idPerfil = elegido[s.id] ?? perfiles[0]?.id;
     try {
       await api.aprobarSolicitud(s.id, idPerfil);
-      setAviso({ tipo: 'ok', texto: `Aprobada. ${s.usuario} recibirá un enlace para crear su contraseña (vence en 15 minutos).` });
+      setAviso({
+        tipo: 'ok',
+        texto: `Aprobada. ${s.usuario} recibirá un enlace para crear su contraseña (vence en 15 minutos).`,
+      });
       await cargar();
     } catch (err) {
       setAviso({ tipo: 'error', texto: textoDeError(err) });
@@ -44,41 +49,62 @@ export function Solicitudes() {
     }
   }
 
-  const buzon = usandoSimulada ? api.buzonSimulado?.() ?? [] : [];
-
   return (
     <>
       <header>
         <h1>Solicitudes de acceso</h1>
-        <p className="mut">Revise quién pidió acceso, elija su perfil inicial y apruebe. Nadie puede aprobar una solicitud que creó.</p>
+        <p className="mut">
+          Revise quién pidió acceso, elija su perfil inicial y apruebe. Nadie puede aprobar una solicitud que creó.
+        </p>
       </header>
       {aviso && <Mensaje tipo={aviso.tipo} texto={aviso.texto} />}
       <section className="tarjeta">
         {lista === null ? (
           <p className="mut">Cargando solicitudes…</p>
         ) : lista.length === 0 ? (
-          <p className="mut">No hay solicitudes pendientes. Pruebe pedir acceso con nuevo01 desde la pantalla de ingreso.</p>
+          <p className="mut">
+            No hay solicitudes pendientes. Pruebe pedir acceso con nuevo01 desde la pantalla de ingreso.
+          </p>
         ) : (
           <div className="tabla-scroll">
             <table>
               <thead>
-                <tr><th>Colaborador</th><th>Departamento</th><th>Fecha</th><th>Perfil inicial</th><th>Acciones</th></tr>
+                <tr>
+                  <th>Colaborador</th>
+                  <th>Departamento</th>
+                  <th>Fecha</th>
+                  <th>Perfil inicial</th>
+                  <th>Acciones</th>
+                </tr>
               </thead>
               <tbody>
                 {lista.map((s) => (
                   <tr key={s.id}>
-                    <td>{s.nombre} <span className="mut">({s.usuario})</span></td>
+                    <td>
+                      {s.nombre} <span className="mut">({s.usuario})</span>
+                    </td>
                     <td>{s.departamento}</td>
                     <td>{new Date(s.creadaEn).toLocaleDateString('es-CL')}</td>
                     <td>
-                      <select aria-label={`Perfil inicial para ${s.usuario}`} value={elegido[s.id] ?? perfiles[0]?.id}
-                        onChange={(e) => setElegido({ ...elegido, [s.id]: Number(e.target.value) })}>
-                        {perfiles.map((p) => <option key={p.id} value={p.id}>{p.nombre} (v{p.version})</option>)}
+                      <select
+                        aria-label={`Perfil inicial para ${s.usuario}`}
+                        value={elegido[s.id] ?? perfiles[0]?.id}
+                        onChange={(e) => setElegido({ ...elegido, [s.id]: Number(e.target.value) })}
+                      >
+                        {perfiles.map((p) => (
+                          <option key={p.id} value={p.id}>
+                            {p.nombre} (v{p.version})
+                          </option>
+                        ))}
                       </select>
                     </td>
                     <td className="acciones">
-                      <button className="btn verde" onClick={() => aprobar(s)}>Aprobar</button>
-                      <button className="btn sec" onClick={() => rechazar(s)}>Rechazar</button>
+                      <button className="btn verde" onClick={() => aprobar(s)}>
+                        Aprobar
+                      </button>
+                      <button className="btn sec" onClick={() => rechazar(s)}>
+                        Rechazar
+                      </button>
                     </td>
                   </tr>
                 ))}
@@ -87,14 +113,7 @@ export function Solicitudes() {
           </div>
         )}
       </section>
-      {usandoSimulada && buzon.length > 0 && (
-        <section className="tarjeta">
-          <h2>Buzón de prueba (solo modo simulado)</h2>
-          {buzon.map((c) => (
-            <p key={c.token}>Para <strong>{c.para}</strong>: {c.asunto}. Código del enlace: <code>{c.token}</code></p>
-          ))}
-        </section>
-      )}
+      <BuzonPrueba />
     </>
   );
 }

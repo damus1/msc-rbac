@@ -26,6 +26,28 @@ jobs:
       - name: Pruebas unitarias
         run: dotnet test MscRbac.slnx --no-build --configuration Release --logger "console;verbosity=normal"
 
+  portal-web:
+    name: Portal web (ESLint, Prettier y compilación)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Instalar dependencias
+        run: npm ci
+      - name: Reglas de código (ESLint)
+        run: npm run lint
+      - name: Formato (Prettier)
+        run: npm run formato:revisar
+      - name: Compilar
+        run: npm run build
+
   buscar-secretos:
     name: Buscar secretos en el código (SEC-04, CP-48)
     runs-on: ubuntu-latest

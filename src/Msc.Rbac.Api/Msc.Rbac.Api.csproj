@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
   <PropertyGroup>
     <!-- Los secretos (contraseña de SQL Server) van en user-secrets o en variables de entorno, nunca en el repositorio (SEC-04). -->
-    <UserSecretsId>msc-rbac-api-g08</UserSecretsId>
+    <UserSecretsId>msc-rbac-api-g07</UserSecretsId>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\Msc.Rbac.Infrastructure\Msc.Rbac.Infrastructure.csproj" />
