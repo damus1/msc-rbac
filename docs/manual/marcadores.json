@@ -1,0 +1,73 @@
+{
+  "10-olvide-contrasena.png": [
+    {
+      "etiqueta": "2",
+      "x": 21,
+      "y": 237,
+      "ancho": 378,
+      "alto": 46
+    },
+    {
+      "etiqueta": "2",
+      "x": 21,
+      "y": 297,
+      "ancho": 378,
+      "alto": 44
+    }
+  ],
+  "11-contrasena-nueva.png": [
+    {
+      "etiqueta": "4",
+      "x": 21,
+      "y": 277,
+      "ancho": 378,
+      "alto": 46
+    },
+    {
+      "etiqueta": "4",
+      "x": 21,
+      "y": 362,
+      "ancho": 378,
+      "alto": 46
+    },
+    {
+      "etiqueta": "4",
+      "x": 21,
+      "y": 422,
+      "ancho": 378,
+      "alto": 44
+    }
+  ],
+  "12-confirmar-baja.png": [
+    {
+      "etiqueta": "3",
+      "x": 0,
+      "y": 150,
+      "ancho": 669,
+      "alto": 46
+    },
+    {
+      "etiqueta": "4",
+      "x": 681,
+      "y": 152,
+      "ancho": 133,
+      "alto": 44
+    }
+  ],
+  "13-aprobar-excepcion.png": [
+    {
+      "etiqueta": "3",
+      "x": 758,
+      "y": 51,
+      "ancho": 88,
+      "alto": 44
+    },
+    {
+      "etiqueta": "3",
+      "x": 758,
+      "y": 103,
+      "ancho": 106,
+      "alto": 45
+    }
+  ]
+}

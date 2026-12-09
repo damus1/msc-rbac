@@ -241,8 +241,8 @@ function Detalle({ usuario, onCambio }: { usuario: string; onCambio: () => void 
         <div className="zona-baja">
           <h3>Dar de baja</h3>
           <p className="mut">
-            Quita todos los permisos de inmediato, sin esperar la sincronización con el directorio. Úsela cuando RR. HH.
-            avise una desvinculación.
+            Quita todos los permisos de inmediato. Lo normal es que la baja llegue sola desde el directorio (AD); úsela
+            si el aviso de RR. HH. no llegó a tiempo.
           </p>
           {!confirmarBaja ? (
             <button className="btn peligro" onClick={() => setConfirmarBaja(true)}>
