@@ -70,9 +70,19 @@ motivo o usuarios → ERR-03.
 }
 ```
 
-La **baja manual** es la segunda vía que pidió el profesor en la entrevista: si RR. HH. avisa a TI antes de que AD
-desactive a la persona, TI la da de baja aquí; si no, llega por el evento de AD (D-12, T-13). En ambos casos el acceso
-se pierde de inmediato, sin esperar los 10 minutos.
+### Bajas: las dos API que pidió el profesor (entrevista EVA 3, preguntas 4 y 5)
+
+1. **Desvinculación desde el directorio (simulada).** Lo normal es que RR. HH. avise a TI antes de la salida y TI
+   desactive a la persona en AD; AD avisa al sistema y este quita los accesos (D-12, T-13). Como no hay AD real, una
+   API simula ese aviso.
+2. **Baja manual.** Si el aviso de RR. HH. no llegó a tiempo, TI da de baja desde el portal con la ruta de arriba
+   (`POST /api/colaboradores/{usuario}/baja`).
+
+En ambos casos el acceso se pierde de inmediato, sin esperar los 10 minutos.
+
+| Método y ruta | Quién la llama | Cuerpo | Respuesta | Errores |
+|---|---|---|---|---|
+| `POST /api/directorio-simulado/desvinculaciones` | Solo ambiente de prueba; ADMINISTRADOR_TI (o Swagger) | `{ usuario, fecha? }` | `202`; marca al colaborador como desactivado en `tb_usuario_ad_staging`, quita sus permisos y cierra sus sesiones; evento `BAJA_POR_DIRECTORIO` | ERR-01 (no existe), ERR-02 (ya desactivado) |
 
 ## Comparar y clonar (T-18)
 

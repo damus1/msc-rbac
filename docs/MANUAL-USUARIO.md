@@ -89,14 +89,17 @@ Use **Rechazar** si la solicitud no corresponde.
      - **EXCEPCION:** viene de una excepción temporal, con su vencimiento.
      - **MIGRADO:** venía del sistema anterior.
 
-**Dar de baja** quita **todos** los permisos **al instante**, sin esperar la sincronización con el directorio. Úsela
-cuando Recursos Humanos avise una desvinculación:
-1. Presione **Dar de baja a …**.
-2. Escriba el **motivo**.
-3. Presione **Confirmar baja**.
+**Cómo se da de baja a alguien que deja la empresa.** El flujo lo inicia **Recursos Humanos**:
 
-La persona ya no podrá ingresar al portal ni a las aplicaciones. Si el aviso no llega, la baja ocurre igual cuando el
-directorio de la empresa (Active Directory) desactiva a la persona.
+- **Lo normal:** RR. HH. avisa a TI antes de la salida y TI desactiva a la persona en el directorio de la empresa
+  (Active Directory). El portal recibe ese aviso y quita **todos** sus accesos solo, sin que nadie entre al portal.
+- **Si el aviso no llegó a tiempo**, TI la da de baja a mano desde esta pantalla. Quita todos los permisos **al
+  instante**, sin esperar al directorio:
+  1. Presione **Dar de baja a …**.
+  2. Escriba el **motivo**.
+  3. Presione **Confirmar baja**.
+
+En los dos casos, la persona ya no podrá ingresar al portal ni a las aplicaciones.
 
 > **Si otro administrador cambió a la misma persona** mientras usted la tenía abierta, aparece el aviso "Otro
 > administrador modificó este registro" y **no se guarda nada**. Presione **Recargar datos**, revise lo que cambió y
