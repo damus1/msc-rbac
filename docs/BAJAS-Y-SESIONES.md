@@ -36,7 +36,7 @@ POST /api/directorio-simulado/desvinculaciones
 | `202` `{ usuario, estado: "DESACTIVADO", perfilesCerrados, excepcionesRevocadas, permisosQuitados }` | Correcta |
 | `404` ERR-01 | El usuario no existe en el sistema |
 | `409` ERR-02 | Ya estaba dado de baja |
-| `404` sin cuerpo | La simulación está apagada (`DirectorioSimulado:Habilitado = false`) |
+| `404` sin cuerpo | La simulación está apagada. Viene apagada por defecto; se enciende con `DirectorioSimulado:Habilitado = true` (en Development y, en el servidor de evaluación, con la variable `DirectorioSimulado__Habilitado` que define `3-desplegar-api.ps1`) |
 
 ## 2. Baja manual
 
