@@ -1,4 +1,16 @@
-import { Api, CorreoSimulado, ErrorApi, Perfil, PermisoEfectivo, Sesion, Solicitud } from './tipos';
+import {
+  Api,
+  Colaborador,
+  CorreoSimulado,
+  ErrorApi,
+  Excepcion,
+  Perfil,
+  PerfilDetalle,
+  PermisoEfectivo,
+  PermisoLegado,
+  Sesion,
+  Solicitud,
+} from './tipos';
 
 // API simulada en el navegador, con los datos de prueba del informe EVA 2.
 // Aplica las mismas reglas que la API real, para poder diseñar las pantallas antes de que exista el backend.
@@ -12,76 +24,101 @@ interface Persona {
   departamento: string;
   rol: Sesion['rol'];
   cuenta: 'ACTIVA' | 'PENDIENTE_ACTIVACION' | null;
+  estado: 'ACTIVO' | 'DESACTIVADO';
   clave?: string;
-  perfiles: number[];
+  /** Perfiles asignados con la versión que usa cada persona (un cambio puede aplicarse solo a algunos). */
+  asignaciones: { idPerfil: number; version: number }[];
+  marca: number;
 }
 
-const perfiles: Perfil[] = [
-  { id: 1, nombre: 'Administrador Security.NET', departamento: 'IT', version: 1, activo: true },
-  { id: 2, nombre: 'Consulta Security.NET', departamento: 'IT', version: 1, activo: true },
-  { id: 3, nombre: 'Operador de muelle', departamento: 'Operaciones', version: 1, activo: true },
-  { id: 4, nombre: 'Facturador', departamento: 'Finanzas', version: 2, activo: true },
+// Catálogo del sistema heredado (database/legado/03_datos_semilla.sql): aplicación + perfil legado.
+const catalogo: PermisoLegado[] = [
+  { idSistema: 10, sistema: 'Security.NET', idPerfilLegado: 1, perfilLegado: 'ADMINISTRADOR' },
+  { idSistema: 10, sistema: 'Security.NET', idPerfilLegado: 2, perfilLegado: 'CONSULTA' },
+  { idSistema: 20, sistema: 'Operaciones Demo', idPerfilLegado: 3, perfilLegado: 'OPERADOR' },
+  { idSistema: 30, sistema: 'Facturacion Demo', idPerfilLegado: 4, perfilLegado: 'FACTURADOR' },
 ];
-const permisosPorPerfil: Record<number, [string, string][]> = {
-  1: [['Security.NET', 'ADMINISTRADOR']],
-  2: [['Security.NET', 'CONSULTA']],
-  3: [['Operaciones Portuarias', 'OPERADOR']],
-  4: [
-    ['Facturación', 'FACTURADOR'],
-    ['Facturación', 'EMISOR'],
-  ],
-};
-const directorio = ['rsalas', 'ctorres', 'lrojas', 'mgarcia', 'jperez', 'nuevo01'];
-const personas: Persona[] = [
+const clave = (p: { idSistema: number; idPerfilLegado: number }) => `${p.idSistema}:${p.idPerfilLegado}`;
+const delCatalogo = (k: string) => catalogo.find((c) => clave(c) === k)!;
+
+interface PerfilInterno {
+  id: number;
+  nombre: string;
+  departamento: string;
+  activo: boolean;
+  versiones: { version: number; permisos: string[] }[];
+  marca: number;
+}
+const perfiles: PerfilInterno[] = [
   {
-    usuario: 'rsalas',
-    nombre: 'Rodrigo Salas',
+    id: 1,
+    nombre: 'Administrador Security.NET',
     departamento: 'IT',
-    rol: 'ADMINISTRADOR_TI',
-    cuenta: 'ACTIVA',
-    perfiles: [1],
+    activo: true,
+    versiones: [{ version: 1, permisos: ['10:1'] }],
+    marca: 1,
   },
   {
-    usuario: 'ctorres',
-    nombre: 'Camila Torres',
+    id: 2,
+    nombre: 'Consulta Security.NET',
     departamento: 'IT',
-    rol: 'ADMINISTRADOR_TI',
-    cuenta: 'ACTIVA',
-    perfiles: [1],
+    activo: true,
+    versiones: [{ version: 1, permisos: ['10:2'] }],
+    marca: 1,
   },
   {
-    usuario: 'lrojas',
-    nombre: 'Luis Rojas',
+    id: 3,
+    nombre: 'Operador de muelle',
     departamento: 'Operaciones',
-    rol: 'COLABORADOR',
-    cuenta: 'ACTIVA',
-    perfiles: [3],
+    activo: true,
+    versiones: [{ version: 1, permisos: ['20:3'] }],
+    marca: 1,
   },
   {
-    usuario: 'mgarcia',
-    nombre: 'María García',
+    id: 4,
+    nombre: 'Facturador',
     departamento: 'Finanzas',
-    rol: 'COLABORADOR',
-    cuenta: 'ACTIVA',
-    perfiles: [4, 3],
-  },
-  {
-    usuario: 'jperez',
-    nombre: 'Juan Pérez',
-    departamento: 'Operaciones',
-    rol: 'COLABORADOR',
-    cuenta: 'ACTIVA',
-    perfiles: [2, 3],
-  },
-  {
-    usuario: 'nuevo01',
-    nombre: 'Nuevo Ingreso',
-    departamento: 'Operaciones',
-    rol: 'COLABORADOR',
-    cuenta: null,
-    perfiles: [],
+    activo: true,
+    versiones: [{ version: 1, permisos: ['30:4'] }],
+    marca: 1,
   },
 ];
+const ultima = (p: PerfilInterno) => p.versiones[p.versiones.length - 1];
+const resumenPerfil = (p: PerfilInterno): Perfil => ({
+  id: p.id,
+  nombre: p.nombre,
+  departamento: p.departamento,
+  version: ultima(p).version,
+  activo: p.activo,
+});
+
+const directorio = ['rsalas', 'ctorres', 'lrojas', 'mgarcia', 'jperez', 'nuevo01'];
+const persona = (
+  usuario: string,
+  nombre: string,
+  departamento: string,
+  rol: Sesion['rol'],
+  cuenta: Persona['cuenta'],
+  idPerfiles: number[],
+): Persona => ({
+  usuario,
+  nombre,
+  departamento,
+  rol,
+  cuenta,
+  estado: 'ACTIVO',
+  asignaciones: idPerfiles.map((idPerfil) => ({ idPerfil, version: 1 })),
+  marca: 1,
+});
+const personas: Persona[] = [
+  persona('rsalas', 'Rodrigo Salas', 'IT', 'ADMINISTRADOR_TI', 'ACTIVA', [1]),
+  persona('ctorres', 'Camila Torres', 'IT', 'ADMINISTRADOR_TI', 'ACTIVA', [1]),
+  persona('lrojas', 'Luis Rojas', 'Operaciones', 'COLABORADOR', 'ACTIVA', [3]),
+  persona('mgarcia', 'María García', 'Finanzas', 'COLABORADOR', 'ACTIVA', [4, 3]),
+  persona('jperez', 'Juan Pérez', 'Operaciones', 'COLABORADOR', 'ACTIVA', [2, 3]),
+  persona('nuevo01', 'Nuevo Ingreso', 'Operaciones', 'COLABORADOR', null, []),
+];
+const excepciones: (Excepcion & { clavePermiso: string })[] = [];
 const solicitudes: Solicitud[] = [];
 const intentos: Record<string, number> = {};
 const enlaces: { token: string; usuario: string; tipo: CorreoSimulado['tipo']; usado: boolean; expira: number }[] = [];
@@ -123,8 +160,110 @@ const buscar = (u: string) => personas.find((p) => p.usuario === u.trim().toLowe
 const exigirAdmin = () => {
   if (!sesion) throw new ErrorApi('HTTP-401', 'Su sesión terminó. Ingrese nuevamente.', 401);
   if (sesion.rol !== 'ADMINISTRADOR_TI')
-    throw new ErrorApi('ERR-04', 'No tiene permiso para realizar esta acción.', 403);
+    throw new ErrorApi('ERR-09', 'No tiene permiso para realizar esta acción.', 403);
+  return sesion;
 };
+const exigirSesion = () => {
+  if (!sesion) throw new ErrorApi('HTTP-401', 'Su sesión terminó. Ingrese nuevamente.', 401);
+  return sesion;
+};
+const conflicto = () =>
+  new ErrorApi('ERR-05', 'Otro administrador modificó este registro. Recargue antes de continuar.', 409);
+const faltanCampos = () => new ErrorApi('ERR-03', 'Complete los campos obligatorios marcados.');
+const hoy = () => new Date().toISOString().slice(0, 10);
+const sumarDias = (dias: number) => new Date(Date.now() + dias * 86_400_000).toISOString().slice(0, 10);
+
+/** Permisos efectivos = perfiles (en la versión de cada persona) + concesiones − retiros vigentes (MotorPermisos). */
+function permisosDe(p: Persona): PermisoEfectivo[] {
+  if (p.estado !== 'ACTIVO') return []; // CP-06: un colaborador desactivado no tiene permisos
+  const lista = new Map<string, PermisoEfectivo>();
+  for (const a of p.asignaciones) {
+    const perfil = perfiles.find((x) => x.id === a.idPerfil)!;
+    const version = perfil.versiones.find((v) => v.version === a.version)!;
+    for (const k of version.permisos) {
+      if (lista.has(k)) continue;
+      const c = delCatalogo(k);
+      lista.set(k, {
+        sistema: c.sistema,
+        perfil: c.perfilLegado,
+        origen: 'PERFIL',
+        detalle: `${perfil.nombre} v${a.version}`,
+        vence: null,
+      });
+    }
+  }
+  const vigentes = excepciones.filter((e) => e.usuario === p.usuario && e.estado === 'APROBADA' && e.termina >= hoy());
+  for (const e of vigentes.filter((x) => x.tipo === 'CONCESION')) {
+    const c = delCatalogo(e.clavePermiso);
+    lista.set(e.clavePermiso, {
+      sistema: c.sistema,
+      perfil: c.perfilLegado,
+      origen: 'EXCEPCION',
+      detalle: `Concesión · ticket ${e.ticket}`,
+      vence: e.termina,
+    });
+  }
+  for (const e of vigentes.filter((x) => x.tipo === 'RETIRO')) lista.delete(e.clavePermiso);
+  return [...lista.values()];
+}
+
+function colaboradorDe(p: Persona): Colaborador {
+  return {
+    usuario: p.usuario,
+    nombre: p.nombre,
+    departamento: p.departamento,
+    estado: p.estado,
+    tieneCuenta: p.cuenta === 'ACTIVA',
+    perfiles: p.asignaciones.map((a) => ({
+      idPerfil: a.idPerfil,
+      nombre: perfiles.find((x) => x.id === a.idPerfil)!.nombre,
+      version: a.version,
+    })),
+    permisos: permisosDe(p),
+    excepciones: excepciones.filter((e) => e.usuario === p.usuario).map(sinClave),
+    marca: String(p.marca),
+  };
+}
+const sinClave = (e: Excepcion & { clavePermiso?: string }): Excepcion => {
+  const copia = { ...e, adjuntos: [...e.adjuntos] };
+  delete copia.clavePermiso;
+  return copia;
+};
+
+function personaActiva(usuario: string) {
+  const p = buscar(usuario);
+  if (!p) throw new ErrorApi('ERR-01', 'No encontramos ese colaborador.', 404);
+  if (p.estado !== 'ACTIVO') throw new ErrorApi('ERR-02', 'El colaborador está desactivado.');
+  return p;
+}
+
+function perfilDetalle(p: PerfilInterno): PerfilDetalle {
+  return {
+    ...resumenPerfil(p),
+    permisos: ultima(p).permisos.map(delCatalogo),
+    asignados: personas
+      .filter((x) => x.estado === 'ACTIVO')
+      .flatMap((x) =>
+        x.asignaciones
+          .filter((a) => a.idPerfil === p.id)
+          .map((a) => ({ usuario: x.usuario, nombre: x.nombre, version: a.version })),
+      ),
+    marca: String(p.marca),
+  };
+}
+
+// Solo para las pruebas automáticas: simula que OTRO administrador (en otro servidor) cambió un registro,
+// para probar el rechazo controlado 409 / ERR-05 (T-17, T-20) sin tener dos servidores.
+if (typeof window !== 'undefined')
+  Object.assign(window, {
+    __mscSimulado: {
+      cambioExternoColaborador: (usuario: string) => buscar(usuario)!.marca++,
+      cambioExternoPerfil: (id: number) => perfiles.find((x) => x.id === id)!.marca++,
+    },
+  });
+
+const TIPOS_ADJUNTO = ['pdf', 'doc', 'docx', 'msg', 'jpg', 'jpeg', 'png'];
+const CINCO_MB = 5 * 1024 * 1024;
 
 export const apiSimulada: Api = {
   async ingresar(usuario, contrasena) {
@@ -133,7 +272,8 @@ export const apiSimulada: Api = {
     const clave = usuario.trim().toLowerCase();
     if ((intentos[clave] ?? 0) >= 5)
       throw new ErrorApi('ERR-14', 'La cuenta está bloqueada por 15 minutos por intentos fallidos.', 423);
-    const correcta = p?.cuenta === 'ACTIVA' && (contrasena === CONTRASENA_PRUEBA || contrasena === p.clave);
+    const correcta =
+      p?.cuenta === 'ACTIVA' && p.estado === 'ACTIVO' && (contrasena === CONTRASENA_PRUEBA || contrasena === p.clave);
     if (!p || !correcta) {
       intentos[clave] = (intentos[clave] ?? 0) + 1;
       throw new ErrorApi('ERR-13', 'Usuario o contraseña incorrectos.', 401); // mismo mensaje siempre (no enumeración)
@@ -151,7 +291,7 @@ export const apiSimulada: Api = {
     await espera();
     const u = usuario.trim().toLowerCase();
     if (!directorio.includes(u))
-      throw new ErrorApi('ERR-01', 'No encontramos ese usuario en el directorio de la empresa.');
+      throw new ErrorApi('ERR-01', 'No encontramos una identidad corporativa activa con ese usuario.');
     const p = buscar(u)!;
     if (p.cuenta) throw new ErrorApi('ERR-02', 'Ese usuario ya tiene una cuenta en el portal.');
     if (solicitudes.some((s) => s.usuario === u && s.estado === 'PENDIENTE'))
@@ -199,13 +339,16 @@ export const apiSimulada: Api = {
     await espera();
     exigirAdmin();
     const s = solicitudes.find((x) => x.id === id);
-    if (!s || s.estado !== 'PENDIENTE') throw new ErrorApi('ERR-05', 'La solicitud cambió. Recargue la lista.', 409);
+    if (!s || s.estado !== 'PENDIENTE') throw conflicto();
     const perfil = perfiles.find((p) => p.id === idPerfil);
-    if (!perfil?.activo) throw new ErrorApi('ERR-06', 'El perfil elegido está desactivado.');
+    if (!perfil?.activo) throw new ErrorApi('ERR-06', 'El elemento no está vigente.');
+    if (sesion!.usuario === s.usuario)
+      throw new ErrorApi('ERR-04', 'No puede aprobar una solicitud creada por usted.', 403);
     s.estado = 'APROBADA';
     const p = buscar(s.usuario)!;
     p.cuenta = 'PENDIENTE_ACTIVACION';
-    p.perfiles.push(idPerfil);
+    p.asignaciones.push({ idPerfil, version: ultima(perfiles.find((x) => x.id === idPerfil)!).version });
+    p.marca++;
     enviarEnlace(p.usuario, 'activar');
   },
 
@@ -218,28 +361,213 @@ export const apiSimulada: Api = {
 
   async listarPerfiles() {
     await espera(150);
-    return perfiles.filter((p) => p.activo);
+    return perfiles.filter((p) => p.activo).map(resumenPerfil);
   },
 
   async misPermisos() {
     await espera();
-    if (!sesion) throw new ErrorApi('HTTP-401', 'Su sesión terminó. Ingrese nuevamente.', 401);
-    const p = buscar(sesion.usuario)!;
-    const lista: PermisoEfectivo[] = [];
-    for (const id of p.perfiles) {
-      const perfil = perfiles.find((x) => x.id === id)!;
-      for (const [sistema, nombre] of permisosPorPerfil[id]) {
-        if (!lista.some((l) => l.sistema === sistema && l.perfil === nombre))
-          lista.push({
-            sistema,
-            perfil: nombre,
-            origen: 'PERFIL',
-            detalle: `${perfil.nombre} v${perfil.version}`,
-            vence: null,
-          });
+    return permisosDe(buscar(exigirSesion().usuario)!);
+  },
+
+  async sesionActual() {
+    await espera(100);
+    return { ...exigirSesion() };
+  },
+
+  async cambiarContrasena(actual, nueva) {
+    await espera();
+    const p = buscar(exigirSesion().usuario)!;
+    if (!actual || !nueva) throw faltanCampos();
+    if (actual !== CONTRASENA_PRUEBA && actual !== p.clave)
+      throw new ErrorApi('ERR-13', 'La contraseña actual no es correcta.');
+    if (nueva.length < 12 || nueva.toLowerCase().includes(p.usuario) || /^\d+$/.test(nueva) || nueva === actual)
+      throw new ErrorApi('ERR-16', 'Use al menos 12 caracteres y evite contraseñas comunes o su nombre de usuario.');
+    p.clave = nueva;
+  },
+
+  // ---------- Hito 2 ----------
+
+  async catalogoPermisos() {
+    await espera(100);
+    exigirAdmin();
+    return catalogo.map((c) => ({ ...c }));
+  },
+
+  async obtenerPerfil(id) {
+    await espera();
+    exigirAdmin();
+    const p = perfiles.find((x) => x.id === id);
+    if (!p) throw new ErrorApi('ERR-06', 'El elemento no está vigente.', 404);
+    return perfilDetalle(p);
+  },
+
+  async guardarVersionPerfil(id, cambio) {
+    await espera();
+    exigirAdmin();
+    const p = perfiles.find((x) => x.id === id);
+    if (!p?.activo) throw new ErrorApi('ERR-06', 'El elemento no está vigente.');
+    if (cambio.marca !== String(p.marca)) throw conflicto(); // T-17: otro admin guardó antes
+    if (!cambio.motivo.trim() || cambio.permisos.length === 0) throw faltanCampos();
+    if (cambio.aplicarA === 'ALGUNOS' && cambio.usuarios.length === 0) throw faltanCampos();
+    const nueva = { version: ultima(p).version + 1, permisos: cambio.permisos.map(clave) };
+    p.versiones.push(nueva);
+    p.marca++;
+    for (const x of personas) {
+      for (const a of x.asignaciones) {
+        if (a.idPerfil !== id) continue;
+        if (cambio.aplicarA === 'TODOS' || cambio.usuarios.includes(x.usuario)) {
+          a.version = nueva.version;
+          x.marca++;
+        }
       }
     }
-    return lista;
+    return perfilDetalle(p);
+  },
+
+  async listarColaboradores(texto) {
+    await espera(200);
+    exigirAdmin();
+    const t = texto.trim().toLowerCase();
+    return personas
+      .filter((p) => p.cuenta !== null || p.asignaciones.length > 0)
+      .filter(
+        (p) =>
+          !t || p.usuario.includes(t) || p.nombre.toLowerCase().includes(t) || p.departamento.toLowerCase().includes(t),
+      )
+      .map((p) => {
+        const c = colaboradorDe(p);
+        return { ...c, perfiles: c.perfiles.map((x) => `${x.nombre} v${x.version}`) };
+      });
+  },
+
+  async obtenerColaborador(usuario) {
+    await espera();
+    exigirAdmin();
+    const p = buscar(usuario);
+    if (!p) throw new ErrorApi('ERR-01', 'No encontramos ese colaborador.', 404);
+    return colaboradorDe(p);
+  },
+
+  async asignarPerfil(usuario, idPerfil, marca) {
+    await espera();
+    exigirAdmin();
+    const p = personaActiva(usuario);
+    if (marca !== String(p.marca)) throw conflicto();
+    const perfil = perfiles.find((x) => x.id === idPerfil);
+    if (!perfil?.activo) throw new ErrorApi('ERR-06', 'El elemento no está vigente.');
+    if (p.asignaciones.some((a) => a.idPerfil === idPerfil))
+      throw new ErrorApi('ERR-06', 'El colaborador ya tiene ese perfil.');
+    p.asignaciones.push({ idPerfil, version: ultima(perfil).version });
+    p.marca++;
+  },
+
+  async quitarPerfil(usuario, idPerfil, marca) {
+    await espera();
+    exigirAdmin();
+    const p = personaActiva(usuario);
+    if (marca !== String(p.marca)) throw conflicto();
+    p.asignaciones = p.asignaciones.filter((a) => a.idPerfil !== idPerfil);
+    p.marca++;
+  },
+
+  async darDeBaja(usuario, motivo, marca) {
+    await espera();
+    const yo = exigirAdmin();
+    const p = personaActiva(usuario);
+    if (marca !== String(p.marca)) throw conflicto();
+    if (!motivo.trim()) throw faltanCampos();
+    if (p.usuario === yo.usuario) throw new ErrorApi('ERR-09', 'No tiene permiso para realizar esta acción.', 403);
+    p.estado = 'DESACTIVADO'; // baja inmediata: sin permisos efectivos desde ya (y se borra su copia en Redis)
+    p.marca++;
+  },
+
+  async compararColaboradores(a, b) {
+    await espera();
+    exigirAdmin();
+    if (a.trim().toLowerCase() === b.trim().toLowerCase())
+      throw new ErrorApi('ERR-07', 'Seleccione dos colaboradores distintos.');
+    const pa = buscar(a);
+    const pb = buscar(b);
+    if (!pa || !pb) throw new ErrorApi('ERR-01', 'No encontramos uno de los colaboradores.', 404);
+    return { a: colaboradorDe(pa), b: colaboradorDe(pb) };
+  },
+
+  async clonarPerfiles(origen, destino, motivo, ticket) {
+    await espera();
+    exigirAdmin();
+    if (origen.trim().toLowerCase() === destino.trim().toLowerCase())
+      throw new ErrorApi('ERR-07', 'Seleccione dos colaboradores distintos.');
+    if (!motivo.trim() || !ticket.trim()) throw faltanCampos();
+    const o = personaActiva(origen);
+    const d = personaActiva(destino);
+    // Se copian los perfiles (en su versión vigente), nunca las excepciones (HU07).
+    for (const a of o.asignaciones)
+      if (!d.asignaciones.some((x) => x.idPerfil === a.idPerfil)) d.asignaciones.push({ ...a });
+    d.marca++;
+  },
+
+  async listarExcepciones(estado) {
+    await espera();
+    exigirAdmin();
+    for (const e of excepciones) if (e.estado === 'APROBADA' && e.termina < hoy()) e.estado = 'VENCIDA';
+    return excepciones.filter((e) => estado === 'TODAS' || e.estado === estado).map(sinClave);
+  },
+
+  async solicitarExcepcion(d) {
+    await espera();
+    const yo = exigirAdmin();
+    const p = personaActiva(d.usuario);
+    if (!d.motivo.trim() || !d.ticket.trim() || !d.termina) throw faltanCampos();
+    if (d.termina <= hoy() || d.termina > sumarDias(180))
+      throw new ErrorApi('ERR-11', 'La fecha de término debe estar dentro de 180 días.');
+    for (const a of d.adjuntos) {
+      const ext = a.name.split('.').pop()?.toLowerCase() ?? '';
+      if (!TIPOS_ADJUNTO.includes(ext) || a.size > CINCO_MB)
+        throw new ErrorApi('ERR-10', `El archivo ${a.name} supera el tamaño o el formato permitido.`);
+    }
+    const c = catalogo.find((x) => x.idSistema === d.idSistema && x.idPerfilLegado === d.idPerfilLegado);
+    if (!c) throw new ErrorApi('ERR-06', 'El elemento no está vigente.');
+    excepciones.push({
+      id: excepciones.length + 1,
+      usuario: p.usuario,
+      nombreColaborador: p.nombre,
+      tipo: d.tipo,
+      sistema: c.sistema,
+      perfilLegado: c.perfilLegado,
+      clavePermiso: clave(c),
+      termina: d.termina,
+      motivo: d.motivo.trim(),
+      ticket: d.ticket.trim(),
+      solicitadaPor: yo.usuario,
+      estado: 'PENDIENTE',
+      adjuntos: d.adjuntos.map((a) => ({
+        nombre: a.name,
+        tipo: a.name.split('.').pop()!.toLowerCase(),
+        bytes: a.size,
+      })),
+    });
+  },
+
+  async aprobarExcepcion(id) {
+    await espera();
+    const yo = exigirAdmin();
+    const e = excepciones.find((x) => x.id === id);
+    if (!e || e.estado !== 'PENDIENTE') throw conflicto();
+    if (e.solicitadaPor === yo.usuario)
+      throw new ErrorApi('ERR-04', 'No puede aprobar una solicitud creada por usted.', 403);
+    e.estado = 'APROBADA';
+    buscar(e.usuario)!.marca++;
+  },
+
+  async rechazarExcepcion(id, motivo) {
+    await espera();
+    const yo = exigirAdmin();
+    const e = excepciones.find((x) => x.id === id);
+    if (!e || e.estado !== 'PENDIENTE') throw conflicto();
+    if (!motivo.trim()) throw faltanCampos();
+    if (e.solicitadaPor === yo.usuario)
+      throw new ErrorApi('ERR-04', 'No puede aprobar una solicitud creada por usted.', 403);
+    e.estado = 'RECHAZADA';
   },
 
   buzonSimulado: () => buzon,

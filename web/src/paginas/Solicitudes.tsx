@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { api, Perfil, Solicitud } from '../api';
+import { api, Perfil, Solicitud, usandoSimulada } from '../api';
 import { BuzonPrueba } from '../componentes/BuzonPrueba';
 import { Mensaje } from '../componentes/Mensaje';
 import { textoDeError } from '../componentes/textoDeError';
@@ -63,7 +63,8 @@ export function Solicitudes() {
           <p className="mut">Cargando solicitudes…</p>
         ) : lista.length === 0 ? (
           <p className="mut">
-            No hay solicitudes pendientes. Pruebe pedir acceso con nuevo01 desde la pantalla de ingreso.
+            No hay solicitudes pendientes.
+            {usandoSimulada && ' Pruebe pedir acceso con nuevo01 desde la pantalla de ingreso.'}
           </p>
         ) : (
           <div className="tabla-scroll">

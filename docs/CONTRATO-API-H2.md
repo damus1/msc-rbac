@@ -1,0 +1,129 @@
+# Contrato de la API · Hito 2 (perfiles, colaboradores y excepciones)
+
+Lo que necesitan las pantallas del Hito 2 del portal (`web/src/paginas/`). Mismas convenciones que
+`docs/CONTRATO-API-H1.md`: JSON, sesión por cookie, y errores con el cuerpo `{ "codigo": "ERR-xx", "mensaje": "..." }`
+del catálogo del informe (sección 6). Todas las rutas son solo para **ADMINISTRADOR_TI** (si no: 403, ERR-09), salvo
+las marcadas como "Con sesión".
+
+La API simulada (`web/src/api/simulado.ts`) implementa estas mismas reglas; sirve de referencia ejecutable.
+Las pruebas `web/e2e/hito2.spec.ts` deben pasar igual contra la API real (`.\scripts\probar-web.cmd http://localhost:5173`).
+
+## Concurrencia entre servidores (T-17, CP-50)
+
+Cada colaborador y cada perfil se devuelven con una **`marca`** (texto opaco; por ejemplo el `rowversion` de la fila,
+en Base64). Toda operación que modifica envía la `marca` que leyó. Si no coincide con la actual, otro administrador
+(posiblemente en el otro servidor IIS) cambió el registro: la API **no guarda nada** y responde
+**409 · ERR-05** "Otro administrador modificó este registro. Recargue antes de continuar." El portal ofrece recargar.
+
+## Catálogo y perfiles (T-15)
+
+| Método y ruta | Cuerpo | Respuesta | Errores |
+|---|---|---|---|
+| `GET /api/catalogo-permisos` | — | `200 [{ idSistema, sistema, idPerfilLegado, perfilLegado }]` (de `dbo.tb_sistema` + `dbo.tb_perfil`) | — |
+| `GET /api/perfiles` | — | `200 [{ id, nombre, departamento, version, activo }]` (ya en H1) | — |
+| `GET /api/perfiles/{id}` | — | `200 PerfilDetalle` | 404 ERR-06 |
+| `POST /api/perfiles/{id}/versiones` | `CambioDePerfil` | `200 PerfilDetalle` con la versión nueva; evento `PERFIL_VERSIONADO` | ERR-03, ERR-05 (409), ERR-06 |
+
+```jsonc
+// PerfilDetalle
+{
+  "id": 3, "nombre": "Operador de muelle", "departamento": "Operaciones", "version": 2, "activo": true,
+  "permisos": [{ "idSistema": 20, "sistema": "Operaciones Demo", "idPerfilLegado": 3, "perfilLegado": "OPERADOR" }],
+  "asignados": [{ "usuario": "lrojas", "nombre": "Luis Rojas", "version": 1 }],
+  "marca": "AAAAAAAAB9E="
+}
+// CambioDePerfil
+{
+  "permisos": [{ "idSistema": 20, "idPerfilLegado": 3 }, { "idSistema": 30, "idPerfilLegado": 4 }],
+  "aplicarA": "ALGUNOS",            // "TODOS" o "ALGUNOS"
+  "usuarios": ["lrojas"],           // obligatorio si aplicarA = "ALGUNOS"
+  "motivo": "El jefe de turno también factura",
+  "marca": "AAAAAAAAB9E="
+}
+```
+
+Reglas (HU03): se crea `perfil_version` n+1 con sus permisos. Con `TODOS`, todas las asignaciones vigentes del perfil
+pasan a la versión nueva; con `ALGUNOS`, solo las de esos usuarios y **las demás siguen en su versión**. Se recalcula
+`rbac.permiso_efectivo` de los afectados y se encola el cambio en `rbac.cambio_pendiente` (Redis). Falta de permisos,
+motivo o usuarios → ERR-03.
+
+## Colaboradores (T-16)
+
+| Método y ruta | Cuerpo | Respuesta | Errores |
+|---|---|---|---|
+| `GET /api/colaboradores?buscar=texto` | — | `200 [{ usuario, nombre, departamento, estado, tieneCuenta, perfiles: ["Operador de muelle v1"] }]` | — |
+| `GET /api/colaboradores/{usuario}` | — | `200 Colaborador` | 404 ERR-01 |
+| `POST /api/colaboradores/{usuario}/perfiles` | `{ idPerfil, marca }` | `204`; evento `PERFIL_ASIGNADO` | ERR-02, ERR-05, ERR-06 (inactivo o ya asignado) |
+| `DELETE /api/colaboradores/{usuario}/perfiles/{idPerfil}?marca=...` | — | `204`; evento `PERFIL_QUITADO` | ERR-02, ERR-05 |
+| `POST /api/colaboradores/{usuario}/baja` | `{ motivo, marca }` | `204`; estado DESACTIVADO, 0 permisos efectivos, borra su copia en Redis **al instante**; evento `BAJA_MANUAL` | ERR-02, ERR-03, ERR-05, ERR-09 (darse de baja a sí mismo) |
+
+```jsonc
+// Colaborador
+{
+  "usuario": "mgarcia", "nombre": "María García", "departamento": "Finanzas",
+  "estado": "ACTIVO",                // o "DESACTIVADO"
+  "tieneCuenta": true,
+  "perfiles": [{ "idPerfil": 4, "nombre": "Facturador", "version": 1 }],
+  "permisos": [ /* PermisoEfectivo, igual que GET /api/mis-permisos */ ],
+  "excepciones": [ /* Excepcion */ ],
+  "marca": "AAAAAAAAB9I="
+}
+```
+
+La **baja manual** es la segunda vía que pidió el profesor en la entrevista: si RR. HH. avisa a TI antes de que AD
+desactive a la persona, TI la da de baja aquí; si no, llega por el evento de AD (D-12, T-13). En ambos casos el acceso
+se pierde de inmediato, sin esperar los 10 minutos.
+
+## Comparar y clonar (T-18)
+
+| Método y ruta | Cuerpo | Respuesta | Errores |
+|---|---|---|---|
+| `GET /api/colaboradores/comparar?a=usuario&b=usuario` | — | `200 { a: Colaborador, b: Colaborador }` | ERR-07 (misma persona), 404 ERR-01 |
+| `POST /api/colaboradores/{destino}/clonar` | `{ origen, motivo, ticket }` | `204`; evento `PERFILES_CLONADOS` | ERR-02, ERR-03, ERR-07 |
+
+Se copian los **perfiles** del origen (en la versión que tiene el origen) que el destino no tenga. **Nunca se copian
+las excepciones** (HU07).
+
+## Excepciones (T-19)
+
+| Método y ruta | Cuerpo | Respuesta | Errores |
+|---|---|---|---|
+| `GET /api/excepciones?estado=PENDIENTE\|APROBADA\|TODAS` | — | `200 [Excepcion]` (las aprobadas con `termina` pasada salen como VENCIDA) | — |
+| `POST /api/excepciones` | **multipart/form-data** (ver abajo) | `204`; queda PENDIENTE; evento `EXCEPCION_SOLICITADA` | ERR-02, ERR-03, ERR-06, ERR-10, ERR-11 |
+| `POST /api/excepciones/{id}/aprobar` | — | `204`; recalcula permisos y encola el cambio a Redis; evento `EXCEPCION_APROBADA` | ERR-04 (403, la pidió el mismo admin), ERR-05 (409, ya no está pendiente) |
+| `POST /api/excepciones/{id}/rechazar` | `{ motivo }` | `204`; evento `EXCEPCION_RECHAZADA` | ERR-03, ERR-04, ERR-05 |
+
+Campos del formulario de `POST /api/excepciones`: `usuario`, `tipo` (`CONCESION` o `RETIRO`), `idSistema`,
+`idPerfilLegado`, `termina` (`AAAA-MM-DD`), `motivo`, `ticket` y `adjuntos` (0 a 5 archivos, el mismo nombre de campo
+repetido).
+
+```jsonc
+// Excepcion
+{
+  "id": 1, "usuario": "lrojas", "nombreColaborador": "Luis Rojas",
+  "tipo": "CONCESION", "sistema": "Facturacion Demo", "perfilLegado": "FACTURADOR",
+  "termina": "2027-01-08", "motivo": "Reemplazo por vacaciones", "ticket": "TI-2001",
+  "solicitadaPor": "rsalas", "estado": "PENDIENTE",
+  "adjuntos": [{ "nombre": "aprobacion-jefatura.msg", "tipo": "msg", "bytes": 48213 }]
+}
+```
+
+Reglas acordadas con el profesor en la entrevista:
+
+- **Plazo:** el portal ofrece plazos estándar (7, 30, 90 y 180 días) y una fecha personalizada con calendario. La API
+  valida que `termina` sea posterior a hoy y **como máximo 180 días** (ERR-11, como dice el informe y la restricción
+  `ck_exc_fechas`).
+- **Adjuntos:** se aceptan formatos mezclados: correo de Outlook (`.msg`), PDF, Word (`.doc`, `.docx`) e imagen
+  (`.jpg`, `.jpeg`, `.png`). Hasta 5 archivos de 5 MB cada uno; si no, ERR-10. **Cambio necesario en la base:** hoy
+  `rbac.adjunto_auditoria` acepta solo pdf, png y jpeg; hay que ampliar su restricción de tipo a
+  `msg, pdf, doc, docx, jpg, jpeg, png` y permitir varios adjuntos por excepción. La API debe revisar también el
+  contenido (firma del archivo), no solo la extensión.
+- **Separación de funciones:** la aprueba o rechaza un administrador distinto del que la pidió (ERR-04, 403, el intento
+  queda en la bitácora).
+
+## Mis permisos y contraseña (T-21) · Con sesión
+
+| Método y ruta | Cuerpo | Respuesta | Errores |
+|---|---|---|---|
+| `GET /api/mis-permisos` | — | `200 [PermisoEfectivo]` con `origen` (PERFIL, EXCEPCION, MIGRADO), `detalle` y `vence` (ya en H1) | 401 |
+| `POST /api/cuentas/cambiar-contrasena` | `{ actual, nueva }` | `204`; cierra las demás sesiones de la cuenta (CP-45); evento `CONTRASENA_CAMBIADA` | ERR-03, ERR-13 (actual incorrecta), ERR-16 |

@@ -1,0 +1,146 @@
+import { FormEvent, useEffect, useState } from 'react';
+import { api, ColaboradorResumen, Comparacion, PermisoEfectivo } from '../api';
+import { Aviso } from '../componentes/Aviso';
+import { avisoDeError, avisoOk, EstadoAviso } from '../componentes/avisos';
+
+// Pantalla 6 · Comparar y clonar (HU07, T-18). Compara los permisos de dos personas y copia los perfiles de la
+// referencia al destino. Nunca copia excepciones. Exige motivo y ticket (ERR-03); no permite la misma persona (ERR-07).
+export function Comparar() {
+  const [personas, setPersonas] = useState<ColaboradorResumen[]>([]);
+  const [a, setA] = useState('');
+  const [b, setB] = useState('');
+  const [resultado, setResultado] = useState<Comparacion | null>(null);
+  const [motivo, setMotivo] = useState('');
+  const [ticket, setTicket] = useState('');
+  const [aviso, setAviso] = useState<EstadoAviso | null>(null);
+
+  useEffect(() => {
+    api
+      .listarColaboradores('')
+      .then((l) => setPersonas(l.filter((p) => p.estado === 'ACTIVO')))
+      .catch((err) => setAviso(avisoDeError(err)));
+  }, []);
+
+  const mismaPersona = a !== '' && a === b;
+
+  async function comparar(e?: FormEvent) {
+    e?.preventDefault();
+    try {
+      setResultado(await api.compararColaboradores(a, b));
+      setAviso(null);
+    } catch (err) {
+      setResultado(null);
+      setAviso(avisoDeError(err));
+    }
+  }
+
+  async function clonar() {
+    try {
+      await api.clonarPerfiles(a, b, motivo, ticket);
+      setAviso(avisoOk(`Se copiaron los perfiles de ${a} a ${b}. Las excepciones no se copian.`));
+      setMotivo('');
+      setTicket('');
+      await comparar();
+      setAviso(avisoOk(`Se copiaron los perfiles de ${a} a ${b}. Las excepciones no se copian.`));
+    } catch (err) {
+      setAviso(avisoDeError(err));
+    }
+  }
+
+  const clave = (p: PermisoEfectivo) => `${p.sistema}/${p.perfil}`;
+  const enA = new Set(resultado?.a.permisos.map(clave));
+  const enB = new Set(resultado?.b.permisos.map(clave));
+  const todas = [...new Set([...enA, ...enB])].sort();
+
+  return (
+    <>
+      <header>
+        <h1>Comparar y clonar</h1>
+        <p className="mut">
+          Compare a una persona de referencia con otra, y copie los perfiles de la referencia (por ejemplo, para alguien
+          que asume el mismo cargo).
+        </p>
+      </header>
+      <Aviso aviso={aviso} />
+      <section className="tarjeta">
+        <form className="fila" onSubmit={comparar}>
+          <label className="crece">
+            Referencia
+            <select value={a} onChange={(e) => setA(e.target.value)}>
+              <option value="">Elija…</option>
+              {personas.map((p) => (
+                <option key={p.usuario} value={p.usuario}>
+                  {p.nombre} ({p.usuario})
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="crece">
+            Destino
+            <select value={b} onChange={(e) => setB(e.target.value)}>
+              <option value="">Elija…</option>
+              {personas.map((p) => (
+                <option key={p.usuario} value={p.usuario}>
+                  {p.nombre} ({p.usuario})
+                </option>
+              ))}
+            </select>
+          </label>
+          <button className="btn" disabled={!a || !b || mismaPersona}>
+            Comparar
+          </button>
+        </form>
+        {mismaPersona && <p className="mut nota">ERR-07: seleccione dos colaboradores distintos.</p>}
+      </section>
+
+      {resultado && (
+        <section className="tarjeta" aria-label="Resultado de la comparación">
+          <h2>Permisos</h2>
+          <div className="tabla-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Aplicación / perfil</th>
+                  <th>{resultado.a.nombre} (referencia)</th>
+                  <th>{resultado.b.nombre} (destino)</th>
+                </tr>
+              </thead>
+              <tbody>
+                {todas.map((k) => (
+                  <tr key={k} className={enA.has(k) !== enB.has(k) ? 'diferencia' : undefined}>
+                    <td>{k}</td>
+                    <td>{enA.has(k) ? '✓' : '—'}</td>
+                    <td>{enB.has(k) ? '✓' : '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="mut">
+            Perfiles de la referencia:{' '}
+            {resultado.a.perfiles.map((p) => `${p.nombre} v${p.version}`).join(', ') || 'ninguno'}.
+          </p>
+
+          <h3>Clonar perfiles en {resultado.b.nombre}</h3>
+          <div className="fila">
+            <label className="crece">
+              Motivo (obligatorio)
+              <input
+                value={motivo}
+                onChange={(e) => setMotivo(e.target.value)}
+                placeholder="Ej.: asume el cargo de jefe de turno"
+              />
+            </label>
+            <label>
+              Ticket (obligatorio)
+              <input value={ticket} onChange={(e) => setTicket(e.target.value)} placeholder="Ej.: TI-1234" />
+            </label>
+            <button className="btn verde" onClick={clonar}>
+              Clonar perfiles
+            </button>
+          </div>
+        </section>
+      )}
+    </>
+  );
+}
