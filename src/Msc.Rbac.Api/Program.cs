@@ -4,9 +4,15 @@ using Microsoft.Data.SqlClient;
 using Msc.Rbac.Infrastructure.Datos;
 using StackExchange.Redis;
 using Microsoft.AspNetCore.Authentication.Cookies;
-using Msc.Rbac.Infrastructure.Acceso; 
+using Msc.Rbac.Infrastructure.Acceso;
 using Msc.Rbac.Infrastructure.Perfiles;
-using Msc.Rbac.Infrastructure.Solicitudes; 
+using Msc.Rbac.Infrastructure.Solicitudes;
+using Msc.Rbac.Infrastructure.Bajas;
+using Msc.Rbac.Infrastructure.Sesiones;
+using System.Net;
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.HttpOverrides;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -32,6 +38,22 @@ builder.Services.AddSingleton<ServicioIngreso>();
 builder.Services.AddSingleton<RepositorioSolicitudes>();
 builder.Services.AddSingleton<RepositorioPerfiles>();
 
+// Bajas (T-13): por aviso del directorio (simulado) o manual desde el portal. Cierran las sesiones al instante.
+builder.Services.AddSingleton<IRevocacionSesiones, RevocacionSesionesRedis>();
+builder.Services.AddSingleton<ValidadorSesion>();
+builder.Services.AddSingleton<IRepositorioBajas, RepositorioBajas>();
+builder.Services.AddSingleton<ServicioBaja>();
+
+// nginx (Linux) es la puerta de entrada: la API confía en sus encabezados X-Forwarded-For y X-Forwarded-Proto
+// para saber la IP real del usuario y que la conexión original fue HTTPS (T-17, CP-50).
+builder.Services.Configure<ForwardedHeadersOptions>(o =>
+{
+    o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    foreach (var ip in builder.Configuration.GetSection("Proxy:Confiables").Get<string[]>() ?? [])
+        if (IPAddress.TryParse(ip, out var direccion))
+            o.KnownProxies.Add(direccion);
+});
+
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(o =>
     {
@@ -43,6 +65,19 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         o.SlidingExpiration = true; // Si el usuario está activo, la cookie se renueva
         o.Events.OnRedirectToLogin = c => { c.Response.StatusCode = 401; return Task.CompletedTask; }; // No redirigir a /login, solo devolver 401
         o.Events.OnRedirectToAccessDenied = c => { c.Response.StatusCode = 403; return Task.CompletedTask; }; // No redirigir a /acceso-denegado, solo devolver 403
+        // En cada solicitud: si la sesión fue revocada (por ejemplo, por una baja) en cualquiera de los dos
+        // servidores, se cierra aquí también (T-13, T-17).
+        o.Events.OnValidatePrincipal = async c =>
+        {
+            var usuario = c.Principal?.FindFirstValue(ClaimTypes.Name);
+            if (usuario is null) return;
+            var validador = c.HttpContext.RequestServices.GetRequiredService<ValidadorSesion>();
+            if (!await validador.SigueValidaAsync(usuario, c.Properties.IssuedUtc, c.HttpContext.RequestAborted))
+            {
+                c.RejectPrincipal();
+                await c.HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+            }
+        };
     });
 
 builder.Services.AddAuthorization();
@@ -59,6 +94,7 @@ if (app.Configuration.GetValue("BaseDatos:InicializarAlArrancar", false))
     await inicializador.EjecutarAsync();
 }
 
+app.UseForwardedHeaders();
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseFastEndpoints();
