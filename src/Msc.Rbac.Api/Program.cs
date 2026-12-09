@@ -1,4 +1,5 @@
 using FastEndpoints;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Data.SqlClient;
 using Msc.Rbac.Infrastructure.Datos;
 using StackExchange.Redis;
@@ -13,10 +14,16 @@ var cadenaSql = builder.Configuration.GetConnectionString("Sql")
     ?? throw new InvalidOperationException("Falta ConnectionStrings:Sql (ver docs/DESARROLLO.md).");
 var cadenaRedis = builder.Configuration.GetConnectionString("Redis") ?? "localhost:6379";
 
-builder.Services.AddSingleton<IConnectionMultiplexer>(_ =>                        
-    ConnectionMultiplexer.Connect($"{cadenaRedis},abortConnect=false"));           
+var redis = ConnectionMultiplexer.Connect($"{cadenaRedis},abortConnect=false");
+builder.Services.AddSingleton<IConnectionMultiplexer>(redis);
 builder.Services.AddSingleton(new FabricaConexiones(                              
     new SqlConnectionStringBuilder(cadenaSql) { InitialCatalog = "SecurityNetDemo" }.ConnectionString));
+
+// Las instancias de la API (IIS en las dos Windows) comparten en Redis las llaves que firman la cookie
+// de sesión: así una sesión iniciada en un servidor sigue válida en el otro (CP-28, CP-50).
+builder.Services.AddDataProtection()
+    .SetApplicationName("msc-rbac")
+    .PersistKeysToStackExchangeRedis(redis, "msc-rbac:llaves-proteccion-datos");
 
 builder.Services.AddSingleton<IRepositorioCuentas, RepositorioCuentas>();
 builder.Services.AddSingleton<ServicioIngreso>();
@@ -53,5 +60,3 @@ app.UseAuthorization();
 app.UseFastEndpoints();
 
 app.Run();
-
-
