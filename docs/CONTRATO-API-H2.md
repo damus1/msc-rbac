@@ -127,3 +127,28 @@ Reglas acordadas con el profesor en la entrevista:
 |---|---|---|---|
 | `GET /api/mis-permisos` | — | `200 [PermisoEfectivo]` con `origen` (PERFIL, EXCEPCION, MIGRADO), `detalle` y `vence` (ya en H1) | 401 |
 | `POST /api/cuentas/cambiar-contrasena` | `{ actual, nueva }` | `204`; cierra las demás sesiones de la cuenta (CP-45); evento `CONTRASENA_CAMBIADA` | ERR-03, ERR-13 (actual incorrecta), ERR-16 |
+
+## Consulta de permisos para las aplicaciones (T-22) · la usa la prueba de carga
+
+Es la consulta que hacen las 37 aplicaciones (satélites). No usa la sesión del portal: la aplicación se identifica con
+su código y su clave (el hash SHA-256 de la clave está en `rbac.aplicacion.clave_hash`, CP-42).
+
+| Método y ruta | Encabezados | Respuesta | Errores |
+|---|---|---|---|
+| `GET /api/aplicaciones/permisos/{usuario}?sistema=10` | `X-Aplicacion: 10`, `X-Clave-Aplicacion: <clave>` | `200` con el documento; encabezado `X-Cache: HIT` o `MISS` | 401 si la aplicación o la clave no son válidas |
+
+```jsonc
+{
+  "usuario": "sint0042",
+  "version": 17,                   // permisos:version:{usuario} en Redis (CP-41)
+  "permisos": [
+    { "dcSistema": 20, "sistema": "Operaciones Demo", "dcPerfil": 3, "perfil": "OPERADOR", "origen": "PERFIL" }
+  ]
+}
+```
+
+- `?sistema=` es opcional: filtra el documento a una aplicación (informe, sección 8.4).
+- Colaborador desactivado o inexistente: `200` con `permisos: []` (CP-06), para no revelar quién existe.
+- Caché: lee `permisos:usuario:{usuario}` en Redis (TTL 10 minutos); si no está, lee `rbac.permiso_efectivo`, guarda
+  el documento y responde `X-Cache: MISS`. Si Redis no responde en 50 ms, responde desde SQL y emite una alerta (RD-03).
+- Con la variable `Permisos__UsarCache=false` la API no usa Redis (escenario RD-02 de la prueba de carga).
