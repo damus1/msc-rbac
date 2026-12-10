@@ -42,7 +42,7 @@ test('CP-01 a CP-04 · pedir acceso, aprobar con otro admin, crear contraseña e
   await page.getByRole('button', { name: '← Volver al ingreso' }).click();
   await ingresar(page, 'nuevo01', CLAVE_NUEVA);
   await expect(page.getByRole('heading', { name: 'Mis permisos' })).toBeVisible();
-  await expect(page.getByRole('cell', { name: 'Operaciones Portuarias' })).toBeVisible();
+  await expect(page.getByRole('cell', { name: 'Operaciones Demo' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Solicitudes de acceso' })).toHaveCount(0);
 });
 
@@ -60,7 +60,8 @@ test('CP-15 · "Mis permisos" es solo lectura', async ({ page }) => {
   await ingresar(page, 'mgarcia', CLAVE_PRUEBA);
   await expect(page.getByRole('heading', { name: 'Mis permisos' })).toBeVisible();
   await expect(page.getByRole('cell', { name: 'FACTURADOR', exact: true })).toBeVisible();
-  await expect(page.locator('main').getByRole('button')).toHaveCount(0);
+  // La tabla de permisos no tiene botones para modificar (el cambio de contraseña va en su propia sección).
+  await expect(page.getByRole('region', { name: 'Permisos' }).getByRole('button')).toHaveCount(0);
 });
 
 test('CP-19 · recuperar la contraseña con el enlace: la nueva funciona y la anterior no', async ({ page }) => {

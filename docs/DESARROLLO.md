@@ -1,7 +1,7 @@
 # Puesta en marcha local (desarrollo)
 
-Guía para levantar el sistema en un computador con Windows. Más adelante se convierte en el
-manual de despliegue (Azure) que pide la EVA 3.
+Guía para levantar el sistema en un computador con Windows, para programar y probar. La instalación en los
+servidores del profesor está en el manual de despliegue (`docs/DESPLIEGUE.md`).
 
 ## 1. Requisitos
 

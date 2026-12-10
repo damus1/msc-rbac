@@ -1,12 +1,26 @@
-import { Api, ErrorApi, Perfil, PermisoEfectivo, Sesion, Solicitud } from './tipos';
+import {
+  Api,
+  Colaborador,
+  ColaboradorResumen,
+  Comparacion,
+  ErrorApi,
+  Excepcion,
+  Perfil,
+  PerfilDetalle,
+  PermisoEfectivo,
+  PermisoLegado,
+  Sesion,
+  Solicitud,
+} from './tipos';
 
 // Cliente real: llama a la API .NET. La sesión viaja en una cookie segura (credentials: 'include').
 async function pedir<T>(metodo: string, ruta: string, cuerpo?: unknown): Promise<T> {
+  const formulario = cuerpo instanceof FormData;
   const respuesta = await fetch(ruta, {
     method: metodo,
     credentials: 'include',
-    headers: cuerpo ? { 'Content-Type': 'application/json' } : undefined,
-    body: cuerpo ? JSON.stringify(cuerpo) : undefined,
+    headers: cuerpo && !formulario ? { 'Content-Type': 'application/json' } : undefined,
+    body: cuerpo ? (formulario ? cuerpo : JSON.stringify(cuerpo)) : undefined,
   });
 
   if (!respuesta.ok) {
@@ -20,15 +34,21 @@ async function pedir<T>(metodo: string, ruta: string, cuerpo?: unknown): Promise
       /* respuesta sin cuerpo JSON: se usa el mensaje genérico (SEC-05) */
     }
     if (respuesta.status === 401) mensaje = 'Su sesión terminó. Ingrese nuevamente.';
+    if (respuesta.status === 404 && codigo === 'HTTP-404')
+      mensaje = 'Esta función todavía no está disponible en el servidor.';
     throw new ErrorApi(codigo, mensaje, respuesta.status);
   }
 
-  return respuesta.status === 204 ? (undefined as T) : ((await respuesta.json()) as T);
+  return respuesta.status === 204 || respuesta.status === 202 ? (undefined as T) : ((await respuesta.json()) as T);
 }
+
+const u = encodeURIComponent;
 
 export const apiReal: Api = {
   ingresar: (usuario, contrasena) => pedir<Sesion>('POST', '/api/auth/ingresar', { usuario, contrasena }),
   salir: () => pedir<void>('POST', '/api/auth/salir'),
+  sesionActual: () => pedir<Sesion>('GET', '/api/auth/sesion'),
+  cambiarContrasena: (actual, nueva) => pedir<void>('POST', '/api/cuentas/cambiar-contrasena', { actual, nueva }),
   solicitarAcceso: (usuario) => pedir<void>('POST', '/api/solicitudes-acceso', { usuario }),
   activarCuenta: (token, contrasena) => pedir<void>('POST', '/api/cuentas/activar', { token, contrasena }),
   reenviarActivacion: (usuario) => pedir<void>('POST', '/api/cuentas/reenviar-activacion', { usuario }),
@@ -39,4 +59,35 @@ export const apiReal: Api = {
   rechazarSolicitud: (id) => pedir<void>('POST', `/api/solicitudes-acceso/${id}/rechazar`),
   listarPerfiles: () => pedir<Perfil[]>('GET', '/api/perfiles'),
   misPermisos: () => pedir<PermisoEfectivo[]>('GET', '/api/mis-permisos'),
+
+  // Hito 2 (docs/CONTRATO-API-H2.md)
+  catalogoPermisos: () => pedir<PermisoLegado[]>('GET', '/api/catalogo-permisos'),
+  obtenerPerfil: (id) => pedir<PerfilDetalle>('GET', `/api/perfiles/${id}`),
+  guardarVersionPerfil: (id, cambio) => pedir<PerfilDetalle>('POST', `/api/perfiles/${id}/versiones`, cambio),
+  listarColaboradores: (texto) => pedir<ColaboradorResumen[]>('GET', `/api/colaboradores?buscar=${u(texto)}`),
+  obtenerColaborador: (usuario) => pedir<Colaborador>('GET', `/api/colaboradores/${u(usuario)}`),
+  asignarPerfil: (usuario, idPerfil, marca) =>
+    pedir<void>('POST', `/api/colaboradores/${u(usuario)}/perfiles`, { idPerfil, marca }),
+  quitarPerfil: (usuario, idPerfil, marca) =>
+    pedir<void>('DELETE', `/api/colaboradores/${u(usuario)}/perfiles/${idPerfil}?marca=${u(marca)}`),
+  darDeBaja: (usuario, motivo, marca) =>
+    pedir<void>('POST', `/api/colaboradores/${u(usuario)}/baja`, { motivo, marca }),
+  compararColaboradores: (a, b) => pedir<Comparacion>('GET', `/api/colaboradores/comparar?a=${u(a)}&b=${u(b)}`),
+  clonarPerfiles: (origen, destino, motivo, ticket) =>
+    pedir<void>('POST', `/api/colaboradores/${u(destino)}/clonar`, { origen, motivo, ticket }),
+  listarExcepciones: (estado) => pedir<Excepcion[]>('GET', `/api/excepciones?estado=${estado}`),
+  solicitarExcepcion: (datos) => {
+    const f = new FormData();
+    f.append('usuario', datos.usuario);
+    f.append('tipo', datos.tipo);
+    f.append('idSistema', String(datos.idSistema));
+    f.append('idPerfilLegado', String(datos.idPerfilLegado));
+    f.append('termina', datos.termina);
+    f.append('motivo', datos.motivo);
+    f.append('ticket', datos.ticket);
+    datos.adjuntos.forEach((a) => f.append('adjuntos', a, a.name));
+    return pedir<void>('POST', '/api/excepciones', f);
+  },
+  aprobarExcepcion: (id) => pedir<void>('POST', `/api/excepciones/${id}/aprobar`),
+  rechazarExcepcion: (id, motivo) => pedir<void>('POST', `/api/excepciones/${id}/rechazar`, { motivo }),
 };

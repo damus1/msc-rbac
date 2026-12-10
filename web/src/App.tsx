@@ -2,9 +2,13 @@ import { useEffect, useState } from 'react';
 import { api, Sesion, usandoSimulada } from './api';
 import { Marco, Vista } from './componentes/Marco';
 import { ActivarCuenta } from './paginas/ActivarCuenta';
+import { Colaboradores } from './paginas/Colaboradores';
+import { Comparar } from './paginas/Comparar';
+import { Excepciones } from './paginas/Excepciones';
 import { Ingreso } from './paginas/Ingreso';
 import { MisPermisos } from './paginas/MisPermisos';
 import { PedirEnlace } from './paginas/PedirEnlace';
+import { Perfiles } from './paginas/Perfiles';
 import { SolicitarAcceso } from './paginas/SolicitarAcceso';
 import { Solicitudes } from './paginas/Solicitudes';
 
@@ -21,6 +25,21 @@ export default function App() {
   const [enlace, setEnlace] = useState(leerEnlace);
   const [publica, setPublica] = useState<Publica>(enlace?.modo ?? 'ingreso');
   const [vista, setVista] = useState<Vista>('mis-permisos');
+
+  const [revisando, setRevisando] = useState(!enlace);
+
+  // Al recargar la página se recupera la sesión vigente (cookie), si la hay (GET /api/auth/sesion).
+  useEffect(() => {
+    if (!revisando) return;
+    api
+      .sesionActual()
+      .then((s) => {
+        setSesion(s);
+        setVista(s.rol === 'ADMINISTRADOR_TI' ? 'solicitudes' : 'mis-permisos');
+      })
+      .catch(() => undefined)
+      .finally(() => setRevisando(false));
+  }, [revisando]);
 
   // Si se abre un enlace con el portal ya cargado (por ejemplo, desde el buzón de prueba).
   useEffect(() => {
@@ -44,6 +63,8 @@ export default function App() {
   const aviso = usandoSimulada && (
     <div className="banda-prueba">Modo de prueba: datos simulados en el navegador (sin API).</div>
   );
+
+  if (revisando) return null;
 
   if (!sesion) {
     return (
@@ -92,6 +113,10 @@ export default function App() {
         }}
       >
         {vista === 'solicitudes' && <Solicitudes />}
+        {vista === 'colaboradores' && <Colaboradores />}
+        {vista === 'comparar' && <Comparar />}
+        {vista === 'perfiles' && <Perfiles />}
+        {vista === 'excepciones' && <Excepciones sesion={sesion} />}
         {vista === 'mis-permisos' && <MisPermisos />}
       </Marco>
     </>

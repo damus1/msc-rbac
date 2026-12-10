@@ -1,7 +1,7 @@
 import { ReactNode } from 'react';
 import { Sesion } from '../api';
 
-export type Vista = 'solicitudes' | 'mis-permisos';
+export type Vista = 'solicitudes' | 'colaboradores' | 'comparar' | 'perfiles' | 'excepciones' | 'mis-permisos';
 
 interface Props {
   sesion: Sesion;
@@ -13,6 +13,10 @@ interface Props {
 
 const MENU: { vista: Vista; texto: string; soloAdmin: boolean }[] = [
   { vista: 'solicitudes', texto: 'Solicitudes de acceso', soloAdmin: true },
+  { vista: 'colaboradores', texto: 'Colaboradores', soloAdmin: true },
+  { vista: 'comparar', texto: 'Comparar y clonar', soloAdmin: true },
+  { vista: 'perfiles', texto: 'Perfiles', soloAdmin: true },
+  { vista: 'excepciones', texto: 'Excepciones', soloAdmin: true },
   { vista: 'mis-permisos', texto: 'Mis permisos', soloAdmin: false },
 ];
 

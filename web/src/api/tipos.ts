@@ -1,4 +1,4 @@
-// Contrato entre el portal y la API (ver docs/CONTRATO-API-H1.md).
+// Contrato entre el portal y la API (ver docs/CONTRATO-API-H1.md y docs/CONTRATO-API-H2.md).
 
 export type Rol = 'ADMINISTRADOR_TI' | 'COLABORADOR';
 
@@ -33,6 +33,91 @@ export interface PermisoEfectivo {
   origen: 'PERFIL' | 'EXCEPCION' | 'MIGRADO';
   detalle: string;
   vence: string | null;
+}
+
+// ---------- Hito 2: perfiles, colaboradores y excepciones ----------
+
+/** Un permiso del sistema heredado: aplicación (tb_sistema) + perfil de esa aplicación (tb_perfil). */
+export interface PermisoLegado {
+  idSistema: number;
+  sistema: string;
+  idPerfilLegado: number;
+  perfilLegado: string;
+}
+
+export interface PerfilDetalle extends Perfil {
+  permisos: PermisoLegado[];
+  /** Colaboradores que tienen este perfil asignado (para aplicar un cambio solo a algunos). */
+  asignados: { usuario: string; nombre: string; version: number }[];
+  /** Marca de concurrencia: se devuelve al guardar; si otro admin guardó antes, la API responde 409 (ERR-07). */
+  marca: string;
+}
+
+export interface CambioDePerfil {
+  permisos: { idSistema: number; idPerfilLegado: number }[];
+  /** TODOS: todos los que tienen el perfil pasan a la versión nueva. ALGUNOS: solo los usuarios indicados. */
+  aplicarA: 'TODOS' | 'ALGUNOS';
+  usuarios: string[];
+  motivo: string;
+  marca: string;
+}
+
+export type EstadoColaborador = 'ACTIVO' | 'DESACTIVADO';
+
+export interface ColaboradorResumen {
+  usuario: string;
+  nombre: string;
+  departamento: string;
+  estado: EstadoColaborador;
+  tieneCuenta: boolean;
+  perfiles: string[];
+}
+
+export interface Colaborador extends Omit<ColaboradorResumen, 'perfiles'> {
+  perfiles: { idPerfil: number; nombre: string; version: number }[];
+  permisos: PermisoEfectivo[];
+  excepciones: Excepcion[];
+  marca: string;
+}
+
+export interface Comparacion {
+  a: Colaborador;
+  b: Colaborador;
+}
+
+export type TipoExcepcion = 'CONCESION' | 'RETIRO';
+export type EstadoExcepcion = 'PENDIENTE' | 'APROBADA' | 'RECHAZADA' | 'VENCIDA';
+
+export interface Adjunto {
+  nombre: string;
+  tipo: string;
+  bytes: number;
+}
+
+export interface Excepcion {
+  id: number;
+  usuario: string;
+  nombreColaborador: string;
+  tipo: TipoExcepcion;
+  sistema: string;
+  perfilLegado: string;
+  termina: string; // fecha AAAA-MM-DD
+  motivo: string;
+  ticket: string;
+  solicitadaPor: string;
+  estado: EstadoExcepcion;
+  adjuntos: Adjunto[];
+}
+
+export interface NuevaExcepcion {
+  usuario: string;
+  tipo: TipoExcepcion;
+  idSistema: number;
+  idPerfilLegado: number;
+  termina: string; // AAAA-MM-DD, como máximo 180 días desde hoy
+  motivo: string;
+  ticket: string;
+  adjuntos: File[];
 }
 
 /** Error de negocio con su código del catálogo ERR-01 a ERR-16 del informe. */
@@ -70,6 +155,26 @@ export interface Api {
   rechazarSolicitud(id: number): Promise<void>;
   listarPerfiles(): Promise<Perfil[]>;
   misPermisos(): Promise<PermisoEfectivo[]>;
+  /** Sesión vigente (al recargar la página). Responde 401 si no hay sesión. */
+  sesionActual(): Promise<Sesion>;
+  cambiarContrasena(actual: string, nueva: string): Promise<void>;
+
+  // Hito 2
+  catalogoPermisos(): Promise<PermisoLegado[]>;
+  obtenerPerfil(id: number): Promise<PerfilDetalle>;
+  guardarVersionPerfil(id: number, cambio: CambioDePerfil): Promise<PerfilDetalle>;
+  listarColaboradores(texto: string): Promise<ColaboradorResumen[]>;
+  obtenerColaborador(usuario: string): Promise<Colaborador>;
+  asignarPerfil(usuario: string, idPerfil: number, marca: string): Promise<void>;
+  quitarPerfil(usuario: string, idPerfil: number, marca: string): Promise<void>;
+  darDeBaja(usuario: string, motivo: string, marca: string): Promise<void>;
+  compararColaboradores(a: string, b: string): Promise<Comparacion>;
+  clonarPerfiles(origen: string, destino: string, motivo: string, ticket: string): Promise<void>;
+  listarExcepciones(estado: EstadoExcepcion | 'TODAS'): Promise<Excepcion[]>;
+  solicitarExcepcion(datos: NuevaExcepcion): Promise<void>;
+  aprobarExcepcion(id: number): Promise<void>;
+  rechazarExcepcion(id: number, motivo: string): Promise<void>;
+
   /** Solo en modo simulado: correos enviados, para probar el enlace sin servidor de correo. */
   buzonSimulado?(): CorreoSimulado[];
 }
