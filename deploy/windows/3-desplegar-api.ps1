@@ -55,6 +55,8 @@ $ambiente = [ordered]@{
   'Correo__Servidor'                 = $Correo
   'Correo__Puerto'                   = '1025'
   'BaseDatos__InicializarAlArrancar' = $(if ($Instancia -eq 'api1') { 'true' } else { 'false' })
+  # Servidor de evaluación: el profesor prueba la baja por aviso del directorio (T-13). En producción va apagado.
+  'DirectorioSimulado__Habilitado'   = 'true'
   'Instancia'                        = $Instancia
 }
 $filtro = "system.applicationHost/applicationPools/add[@name='$pool']/environmentVariables"
