@@ -14,6 +14,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.HttpOverrides;
 using Msc.Rbac.Infrastructure.Correo;
+using Msc.Rbac.Infrastructure.Enlaces;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -42,7 +43,12 @@ builder.Services.AddSingleton(new OpcionesCorreo(
     builder.Configuration["Correo:Servidor"] ?? "localhost",
     builder.Configuration.GetValue("Correo:Puerto", 1025),
     builder.Configuration["Correo:Remitente"] ?? "portal-accesos@msc.example"));
-builder.Services.AddSingleton<IServicioCorreo, ServicioCorreoSmtp>();  
+builder.Services.AddSingleton<IServicioCorreo, ServicioCorreoSmtp>();
+
+// Enlaces de un solo uso por correo (T-12, HU17 y HU18). Portal:Url arma http(s)://.../#activar=<token>.
+builder.Services.AddSingleton(new OpcionesPortal(builder.Configuration["Portal:Url"] ?? "http://localhost:5173"));
+builder.Services.AddSingleton<RepositorioEnlaces>();
+builder.Services.AddSingleton<ServicioEnlaces>();
 
 // Bajas (T-13): por aviso del directorio (simulado) o manual desde el portal. Cierran las sesiones al instante.
 builder.Services.AddSingleton<IRevocacionSesiones, RevocacionSesionesRedis>();
