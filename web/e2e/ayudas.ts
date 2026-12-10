@@ -1,4 +1,15 @@
-import { expect, Page } from '@playwright/test';
+import { expect, Page, test } from '@playwright/test';
+
+/** true cuando las pruebas corren contra un portal desplegado (PORTAL_URL), conectado a la API real. */
+export const API_REAL = !!process.env.PORTAL_URL;
+
+/**
+ * Salta la prueba contra la API real si todavía falta lo que necesita, y deja el motivo en el informe.
+ * En modo simulado siempre corre.
+ */
+export function necesitaEnApiReal(falta: string) {
+  test.skip(API_REAL, `Con la API real todavía falta: ${falta}`);
+}
 
 export const CLAVE_PRUEBA = 'Puerto.Seguro.2026';
 export const CLAVE_NUEVA = 'Muelle.Norte.2026';

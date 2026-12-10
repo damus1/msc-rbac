@@ -11,7 +11,7 @@ caso de seguridad fallido. Un caso fallido se registra como incidencia en el tab
 | Tipo | Cómo | Dónde |
 |---|---|---|
 | **Automáticas (portal)** | `.\scripts\probar-web.cmd` | `web/e2e/hito1.spec.ts` · Playwright con Microsoft Edge a 1366 × 768 |
-| **Automáticas contra la API real** | Levantar API y portal con `VITE_API_SIMULADA=false`, luego `.\scripts\probar-web.cmd http://localhost:5173` | Mismas pruebas |
+| **Automáticas contra la API real** | `.\scripts\probar-web.cmd https://lcs-v2.alumnos.itlopez.com` (servidores) o, en local, `.\scripts\probar-web.cmd http://localhost:5173` con `VITE_API_SIMULADA=false` | Mismas pruebas. Las que necesitan algo que todavía no está en main se saltan y el informe dice qué falta |
 | **Manuales** | Seguir los pasos de este documento y anotar el resultado | Portal, SQL Server Management Studio o Azure Data Studio, Mailpit (http://localhost:8025) |
 
 Datos de prueba: `rsalas` y `ctorres` (Administrador TI), `lrojas`, `mgarcia`, `jperez` (Colaborador),
@@ -57,9 +57,14 @@ Pruebas adicionales automáticas (casos de borde del informe):
 | Fecha | Quién | Modo | Resultado | Observaciones |
 |---|---|---|---|---|
 | 08-12-2026 | Catalina (con Claude) | Simulado, Chromium 1366 × 768 | 11 de 11 aprobadas | Primera ejecución. Pendiente repetir en Edge y contra la API real. |
+| 09-12-2026 | Catalina (con Claude) | **API real** en los servidores (`a562079`), Edge 1366 × 768 | 2 aprobadas, 1 fallida, 8 saltadas (+8 del Hito 2) | CP-04 y CP-26 ✅. CP-43 ❌: el portal mostraba "Su sesión terminó" ante una contraseña equivocada (cualquier 401); corregido en `web/src/api/cliente.ts`, se repite al desplegar. Saltadas por falta de: alta de nuevo01 desde el directorio (T-13), correos con enlace (T-12) y `GET /api/mis-permisos`. |
 
 ## Cierre del hito (según T-14)
 
 "Pedir acceso → otro aprueba → crear la contraseña → entrar; un enlace vencido no sirve; si AD deja de
 traer a alguien, se desactiva solo." Los dos primeros puntos están cubiertos por CP-01 a CP-04 y CP-44.
 El tercero (CP-06) depende de la sincronización con AD (T-13) y de la integración por eventos.
+
+**Bloqueo encontrado con la API real (09-12-2026):** `POST /api/solicitudes-acceso` exige que la persona ya
+esté en `rbac.colaborador`. `nuevo01` solo está en el directorio (`dbo.tb_usuario_ad_staging`), así que hoy
+nadie puede pedir acceso en los servidores: CP-01, CP-26b, CP-33 y CP-44 esperan el alta desde el directorio (T-13).
