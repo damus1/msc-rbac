@@ -145,7 +145,7 @@ su código y su clave (el hash SHA-256 de la clave está en `rbac.aplicacion.cla
 
 | Método y ruta | Encabezados | Respuesta | Errores |
 |---|---|---|---|
-| `GET /api/aplicaciones/permisos/{usuario}?sistema=10` | `X-Aplicacion: 10`, `X-Clave-Aplicacion: <clave>` | `200` con el documento; encabezado `X-Cache: HIT` o `MISS` | 401 si la aplicación o la clave no son válidas |
+| `GET /api/aplicaciones/permisos/{usuario}?sistema=10` | `X-Aplicacion: 10`, `X-Clave-Aplicacion: <clave>` | `200` con el documento; encabezado `X-Cache`: `HIT`, `MISS`, `SIN-CACHE` (RD-02) o `DEGRADADO` (RD-03) | 401 ERR-09 si la aplicación no existe, está inactiva o la clave no es válida (mismo mensaje); 400 ERR-03 si `sistema` no es número |
 
 ```jsonc
 {
@@ -162,3 +162,20 @@ su código y su clave (el hash SHA-256 de la clave está en `rbac.aplicacion.cla
 - Caché: lee `permisos:usuario:{usuario}` en Redis (TTL 10 minutos); si no está, lee `rbac.permiso_efectivo`, guarda
   el documento y responde `X-Cache: MISS`. Si Redis no responde en 50 ms, responde desde SQL y emite una alerta (RD-03).
 - Con la variable `Permisos__UsarCache=false` la API no usa Redis (escenario RD-02 de la prueba de carga).
+
+Implementación (T-22):
+
+- Claves en Redis: `msc-rbac:permisos:{usuario}` (documento, TTL 10 min) y `msc-rbac:permisos-version:{usuario}` (sube con
+  cada cambio). La versión se lee **antes** de ir a SQL Server y el documento se guarda con un script atómico de Redis
+  **solo si la versión no cambió**: una consulta lenta no puede volver a guardar un permiso que se acaba de quitar (CP-36).
+- Invalidación (outbox SQL → Redis, D-12): toda operación que cambia permisos escribe `rbac.cambio_pendiente` en su
+  misma transacción. La API aplica esas filas en Redis (sube la versión y borra el documento) **antes de responder**
+  cualquier `POST`, `PUT` o `DELETE` correcto, y un proceso de fondo las reintenta cada 2 s si Redis estaba caído.
+  Por eso, cuando el portal recibe la confirmación de un cambio, las aplicaciones ya no reciben los permisos anteriores (CP-41, RD-04).
+- Si Redis no responde en 50 ms, se responde desde SQL Server, se registra una alerta (`ALERTA (RD-03)` en el Visor de
+  eventos, una cada 30 s como máximo) y durante 5 s no se vuelve a intentar Redis.
+- El hash de la clave de cada aplicación se recuerda 1 minuto en memoria (desactivar una aplicación tarda a lo más eso).
+- Configuración (`Permisos__*`): `UsarCache` (true), `EsperaMaximaRedisMs` (50), `TtlMinutos` (10),
+  `SegundosSinRedisTrasFalla` (5), `SegundosEntreRevisiones` (2).
+- Clave de una aplicación: `deploy/linux/clave-aplicacion.sh` la genera en el Linux y entrega la línea para
+  `deploy/windows/4-clave-aplicacion.ps1`, que guarda solo el hash (ver docs/DESPLIEGUE.md, sección 4.6).

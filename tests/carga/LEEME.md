@@ -23,7 +23,8 @@ Implementa el escenario de rendimiento del informe EVA 2 (sección 10.5) con [k6
 
 Requisitos: la consulta de permisos de las aplicaciones (`GET /api/aplicaciones/permisos/{usuario}`, T-22) desplegada,
 y la clave de la aplicación de prueba en `/etc/msc-rbac/secretos.env` como `CLAVE_APP_CARGA` (su hash va en
-`rbac.aplicacion.clave_hash` de la aplicación 10).
+`rbac.aplicacion.clave_hash` de la aplicación 10). Ambas cosas las deja listas `bash deploy/linux/clave-aplicacion.sh`
+(ver docs/DESPLIEGUE.md, sección 4.6).
 
 1. Cargar los datos sintéticos (en la Windows 1, con `sqlcmd` o SQL Server Management Studio):
    `sqlcmd -S localhost -U sa -C -i C:\msc-rbac\codigo\tests\carga\datos-sinteticos.sql`
