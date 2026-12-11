@@ -12,7 +12,18 @@ export function necesitaEnApiReal(falta: string) {
   test.skip(API_REAL, `Con la API real todavía falta: ${falta}`);
 }
 
-export const CLAVE_PRUEBA = 'Puerto.Seguro.2026';
+/**
+ * Contraseña de las cuentas de prueba (rsalas, ctorres, lrojas, mgarcia, jperez).
+ * En modo simulado es la de desarrollo (web/src/api/simulado.ts). Contra un portal desplegado se lee de la
+ * variable PRUEBAS_CLAVE: la de los servidores no está en el repositorio (CLAVE_CUENTAS_PRUEBA en secretos.env).
+ */
+const CLAVE_DESARROLLO = 'Puerto.Seguro.2026';
+function claveDeLosServidores(): string {
+  const clave = process.env.PRUEBAS_CLAVE;
+  if (!clave) throw new Error('Falta PRUEBAS_CLAVE (contraseña de las cuentas de prueba del servidor).');
+  return clave;
+}
+export const CLAVE_PRUEBA = API_REAL ? claveDeLosServidores() : CLAVE_DESARROLLO;
 export const CLAVE_NUEVA = 'Muelle.Norte.2026';
 
 export async function abrirPortal(page: Page) {

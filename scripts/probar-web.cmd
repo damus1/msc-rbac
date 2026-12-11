@@ -17,6 +17,8 @@ echo [2/2] Ejecutando pruebas...
 if not "%~1"=="" set PORTAL_URL=%~1
 rem Contra los servidores, los enlaces se leen del buzon Mailpit, que pide usuario y clave (MP_UI_AUTH en el Linux).
 if defined PORTAL_URL if not defined BUZON_AUTH set /p BUZON_AUTH=Usuario y clave del buzon Mailpit (usuario:clave): 
+rem La contrasena de las cuentas de prueba de los servidores no esta en el repositorio.
+if defined PORTAL_URL if not defined PRUEBAS_CLAVE set /p PRUEBAS_CLAVE=Contrasena de las cuentas de prueba del servidor (CLAVE_CUENTAS_PRUEBA en el Linux): 
 call npx playwright test
 if errorlevel 1 (
   echo.
