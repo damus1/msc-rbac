@@ -20,6 +20,12 @@ public interface IRevocacionSesiones
 
     /// <summary>Desde cuándo están revocadas sus sesiones, o null si no lo están.</summary>
     Task<DateTimeOffset?> RevocadaDesdeAsync(string usuario, CancellationToken ct);
+
+    /// <summary>
+    /// Cierra sus sesiones sin tocar sus permisos (por ejemplo, al restablecer la contraseña: la persona sigue
+    /// trabajando y los sistemas satélite siguen leyendo su copia en Redis). Por defecto hace la revocación completa.
+    /// </summary>
+    Task CerrarSesionesAsync(string usuario, CancellationToken ct) => RevocarAsync(usuario, ct);
 }
 
 /// <summary>
@@ -32,10 +38,14 @@ public sealed class RevocacionSesionesRedis(IConnectionMultiplexer redis) : IRev
 
     public async Task RevocarAsync(string usuario, CancellationToken ct)
     {
-        var db = redis.GetDatabase();
+        await CerrarSesionesAsync(usuario, ct);
+        await redis.GetDatabase().KeyDeleteAsync(ClavesRedis.Permisos(usuario));
+    }
+
+    public async Task CerrarSesionesAsync(string usuario, CancellationToken ct)
+    {
         var ahora = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-        await db.StringSetAsync(ClavesRedis.SesionRevocada(usuario), ahora, Duracion);
-        await db.KeyDeleteAsync(ClavesRedis.Permisos(usuario));
+        await redis.GetDatabase().StringSetAsync(ClavesRedis.SesionRevocada(usuario), ahora, Duracion);
     }
 
     public async Task<DateTimeOffset?> RevocadaDesdeAsync(string usuario, CancellationToken ct)
