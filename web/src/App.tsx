@@ -107,9 +107,16 @@ export default function App() {
         vista={vista}
         onVista={setVista}
         onSalir={async () => {
-          await api.salir();
-          setSesion(null);
-          setPublica('ingreso');
+          // Aunque la API rechace la salida (por ejemplo, la sesión ya fue cerrada en el servidor por una baja o por
+          // un cambio de contraseña), el portal vuelve siempre a la pantalla de ingreso.
+          try {
+            await api.salir();
+          } catch {
+            // La sesión ya no existe en el servidor: no hay nada más que cerrar.
+          } finally {
+            setSesion(null);
+            setPublica('ingreso');
+          }
         }}
       >
         {vista === 'solicitudes' && <Solicitudes />}
