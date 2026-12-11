@@ -271,4 +271,73 @@ public sealed class RepositorioColaboradores(FabricaConexiones conexiones)
             _ => ResultadoCambio.Correcto
         };
     }
+        // Copia al destino los perfiles vigentes del origen que no tenga (en la versión del origen). Nunca las excepciones.
+    public async Task<ResultadoCambio> ClonarPerfilesAsync(
+        string origen, string destino, string motivo, string ticket, string operador, CancellationToken ct)
+    {
+        const string sql = """
+            SET NOCOUNT ON;
+            SET XACT_ABORT ON;
+            BEGIN TRAN;
+
+            -- 1. Los dos tienen que existir (ERR-01) y estar activos (ERR-02)
+            DECLARE @idOrigen int, @estadoOrigen varchar(12), @idDestino int, @estadoDestino varchar(12);
+            SELECT @idOrigen = id_colaborador, @estadoOrigen = estado FROM rbac.colaborador WHERE dc_usuario = @origen;
+            SELECT @idDestino = id_colaborador, @estadoDestino = estado
+            FROM rbac.colaborador WITH (UPDLOCK, HOLDLOCK) WHERE dc_usuario = @destino;
+            IF @idOrigen IS NULL OR @idDestino IS NULL BEGIN ROLLBACK; SELECT 'NOEXISTE'; RETURN; END
+            IF @estadoOrigen <> 'ACTIVO' OR @estadoDestino <> 'ACTIVO' BEGIN ROLLBACK; SELECT 'DESACTIVADO'; RETURN; END
+
+            -- 2. El evento, con el motivo y el ticket
+            INSERT rbac.evento_auditoria (id_operacion, tipo_evento, id_operador, id_colaborador, ticket, justificacion, detalle)
+            VALUES (NEWID(), 'PERFILES_CLONADOS', @operador, @idDestino, @ticket, @motivo,
+                    CONCAT(N'{"origen":"', STRING_ESCAPE(@origen, 'json'), N'"}'));
+            DECLARE @evento bigint = SCOPE_IDENTITY();
+
+            -- 3. Los perfiles del origen que el destino no tiene, en la misma versión que el origen
+            INSERT rbac.asignacion_perfil (id_colaborador, id_perfil, version, id_evento_origen)
+            SELECT @idDestino, a.id_perfil, a.version, @evento
+            FROM rbac.asignacion_perfil a
+            WHERE a.id_colaborador = @idOrigen AND a.fecha_fin IS NULL
+              AND NOT EXISTS (SELECT 1 FROM rbac.asignacion_perfil d
+                              WHERE d.id_colaborador = @idDestino AND d.id_perfil = a.id_perfil AND d.fecha_fin IS NULL);
+
+            -- 4. Cambia la marca del destino (por si otro admin lo tenía abierto)
+            UPDATE rbac.colaborador SET estado = estado WHERE id_colaborador = @idDestino;
+
+            -- 5. Recalcular los permisos del destino
+            DELETE rbac.permiso_efectivo WHERE dc_usuario = @destino AND origen = 'PERFIL';
+
+            INSERT rbac.permiso_efectivo (dc_usuario, dc_sistema, dc_perfil, origen)
+            SELECT DISTINCT @destino, pvp.dc_sistema, pvp.dc_perfil, 'PERFIL'
+            FROM rbac.asignacion_perfil a
+            JOIN rbac.perfil_version_permiso pvp ON pvp.id_perfil = a.id_perfil AND pvp.version = a.version
+            WHERE a.id_colaborador = @idDestino AND a.fecha_fin IS NULL
+              AND NOT EXISTS (SELECT 1 FROM rbac.permiso_efectivo pe
+                              WHERE pe.dc_usuario = @destino AND pe.dc_sistema = pvp.dc_sistema
+                                AND pe.dc_perfil = pvp.dc_perfil);
+
+            -- 6. Aviso para el legado
+            INSERT rbac.cambio_pendiente (dc_usuario) VALUES (@destino);
+
+            COMMIT;
+            SELECT 'OK';
+            """;
+
+        await using var cn = conexiones.Crear();
+        await cn.OpenAsync(ct);
+        await using var cmd = new SqlCommand(sql, cn);
+        cmd.Parameters.AddWithValue("@origen", origen);
+        cmd.Parameters.AddWithValue("@destino", destino);
+        cmd.Parameters.AddWithValue("@motivo", motivo);
+        cmd.Parameters.AddWithValue("@ticket", ticket);
+        cmd.Parameters.AddWithValue("@operador", operador);
+
+        return (string?)await cmd.ExecuteScalarAsync(ct) switch
+        {
+            "NOEXISTE" => ResultadoCambio.NoExiste,
+            "DESACTIVADO" => ResultadoCambio.Desactivado,
+            _ => ResultadoCambio.Correcto
+        };
+    }
 }
