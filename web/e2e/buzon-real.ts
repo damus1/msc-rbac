@@ -21,7 +21,8 @@ function base() {
 
 function encabezados(): Record<string, string> {
   const auth = process.env.BUZON_AUTH;
-  if (!auth) throw new Error('Falta BUZON_AUTH ("usuario:clave" del buzón Mailpit) para leer los correos de los servidores.');
+  if (!auth)
+    throw new Error('Falta BUZON_AUTH ("usuario:clave" del buzón Mailpit) para leer los correos de los servidores.');
   return { Authorization: `Basic ${Buffer.from(auth).toString('base64')}` };
 }
 
