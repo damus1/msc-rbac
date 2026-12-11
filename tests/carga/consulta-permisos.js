@@ -16,6 +16,7 @@
 // 1 a 3 segundos. El 80 % de las consultas va a los 300 colaboradores "activos en hora punta".
 import http from 'k6/http';
 import { check, sleep } from 'k6';
+import exec from 'k6/execution';
 import { Counter, Rate, Trend } from 'k6/metrics';
 
 const URL = __ENV.URL || 'http://localhost';
@@ -117,22 +118,35 @@ export function consultar() {
 }
 
 // ---------- RD-04: un cambio de permisos por segundo ----------
-let cookie = null;
 const clave = (p) => `${p.sistema}/${p.perfil}`;
 
-export function cambiarPermisos() {
-  if (!cookie) {
-    const r = http.post(
-      `${URL}/api/auth/ingresar`,
-      JSON.stringify({ usuario: __ENV.ADMIN, contrasena: __ENV.CLAVE_ADMIN }),
-      { headers: { 'Content-Type': 'application/json' }, tags: { tipo: 'cambio' } },
-    );
-    const c = r.cookies.msc_sesion;
-    if (r.status !== 200 || !c || !c.length) throw new Error('RD-04: no se pudo ingresar con ADMIN y CLAVE_ADMIN.');
-    cookie = c[0].value;
+// RD-04: se ingresa UNA sola vez, al comenzar. Si falla, la prueba se detiene de inmediato: reintentar cada segundo
+// con una contraseña equivocada bloquearía la cuenta (5 intentos fallidos = 15 minutos bloqueada, ERR-14).
+export function setup() {
+  if (ESCENARIO !== 'RD-04') return {};
+  const r = http.post(
+    `${URL}/api/auth/ingresar`,
+    JSON.stringify({ usuario: __ENV.ADMIN, contrasena: __ENV.CLAVE_ADMIN }),
+    { headers: { 'Content-Type': 'application/json' }, tags: { tipo: 'cambio' } },
+  );
+  // La cookie lleva el atributo Secure; se lee directo del encabezado Set-Cookie para no depender de él.
+  const encabezado = [].concat(r.headers['Set-Cookie'] || []).join('\n');
+  const encontrada = /msc_sesion=([^;\s]+)/.exec(encabezado);
+  if (r.status !== 200 || !encontrada) {
+    const motivo =
+      r.status === 401
+        ? 'usuario o contraseña incorrectos (ERR-13)'
+        : r.status === 423
+          ? 'la cuenta está bloqueada 15 minutos por intentos fallidos (ERR-14)'
+          : `respuesta HTTP ${r.status}`;
+    exec.test.abort(`RD-04: no se pudo ingresar como ${__ENV.ADMIN}: ${motivo}.`);
   }
+  return { cookie: encontrada[1] };
+}
+
+export function cambiarPermisos(datos) {
   const opciones = {
-    headers: { Cookie: `msc_sesion=${cookie}`, 'Content-Type': 'application/json' },
+    headers: { Cookie: `msc_sesion=${datos.cookie}`, 'Content-Type': 'application/json' },
     tags: { tipo: 'cambio' },
   };
   const usuario = colaborador();
