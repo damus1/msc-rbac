@@ -190,7 +190,6 @@ Los mismos scripts sirven en servidores propios: un Linux Debian 12 o Ubuntu 24.
 
 - La API usa el usuario `sa` de SQL Server. El diseño (RI-06, CP-38) pide un usuario propio de la aplicación con
   permisos mínimos; se agregará junto con los scripts de la base.
-- Sesión en las dos Windows (CP-50): la API ya guarda las llaves de protección de datos de ASP.NET Core en Redis
-  (#29). Falta que confíe en los encabezados del proxy (`UseForwardedHeaders`) y volver a desplegar las dos API.
-- El envío de correos queda configurado (`Correo__Servidor` y `Correo__Puerto` apuntan a Mailpit en el Linux);
-  lo usará la API cuando implemente la aprobación de solicitudes.
+- El envío de correos queda configurado: `Correo__Servidor` y `Correo__Puerto` apuntan a Mailpit en el Linux, y
+  `Portal__Url` (parámetro `-Portal`, por defecto `https://lcs-v2.alumnos.itlopez.com`) es la dirección con la que la
+  API arma los enlaces de activación y recuperación. Lo usará la API desde la T-12 (HU17).

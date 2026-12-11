@@ -11,6 +11,7 @@ param(
   [string]$Sql   = '10.80.0.11',
   [string]$Redis = '10.80.0.10',
   [string]$Correo = '10.80.0.10',
+  [string]$Portal = 'https://lcs-v2.alumnos.itlopez.com',
   [string]$Repo  = 'https://github.com/kashii1i/msc-rbac.git',
   [string]$Rama  = 'main'
 )
@@ -54,6 +55,8 @@ $ambiente = [ordered]@{
   'ConnectionStrings__Redis'         = '{0}:6379,password={1}' -f $Redis, $secretos.REDIS_PASSWORD
   'Correo__Servidor'                 = $Correo
   'Correo__Puerto'                   = '1025'
+  # Dirección pública del portal: con ella la API arma los enlaces de activación y recuperación de los correos (T-12).
+  'Portal__Url'                      = $Portal
   'BaseDatos__InicializarAlArrancar' = $(if ($Instancia -eq 'api1') { 'true' } else { 'false' })
   # Servidor de evaluación: el profesor prueba la baja por aviso del directorio (T-13). En producción va apagado.
   'DirectorioSimulado__Habilitado'   = 'true'

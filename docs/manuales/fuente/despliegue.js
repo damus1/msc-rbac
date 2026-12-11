@@ -154,6 +154,7 @@ function cuerpo() {
     ['ConnectionStrings__Redis', 'Conexión a Redis', 'Servidor `-Redis`, puerto 6379 y `REDIS_PASSWORD`', 'Sí'],
     ['Correo__Servidor', 'Servidor SMTP de prueba', 'Parámetro `-Correo`', 'No'],
     ['Correo__Puerto', 'Puerto SMTP', '`1025`', 'No'],
+    ['Portal__Url', 'Dirección pública del portal, para los enlaces de los correos', 'Parámetro `-Portal`', 'No'],
     ['BaseDatos__InicializarAlArrancar', 'Aplicar los scripts de la base al arrancar', '`true` en api1, `false` en api2', 'No'],
     ['DirectorioSimulado__Habilitado', 'Encender la API que simula el aviso del directorio (T-13). En producción va apagada', '`true` en el servidor de evaluación', 'No'],
   ], [2900, 2400, ANCHO - 2900 - 2400 - 1150, 1150], { colMono: 0 }));
