@@ -51,7 +51,8 @@ public sealed class RepositorioBajas(FabricaConexiones conexiones) : IRepositori
         if (s.Origen == OrigenBaja.Manual && !filaVersion.AsSpan().SequenceEqual(s.Marca ?? []))
             return await Cancelar(tx, ResultadoBaja.Error(ErroresBaja.Conflicto, "Otro administrador modificó este registro. Recargue antes de continuar."), ct);
 
-        var operador = s.Origen == OrigenBaja.Directorio ? OperadorDirectorio : s.Operador;
+        var porDirectorio = s.Origen is OrigenBaja.Directorio or OrigenBaja.Sondeo;
+        var operador = porDirectorio ? OperadorDirectorio : s.Operador;
 
         // 3. Quitar todo.
         await Ejecutar(cn, tx, """
@@ -106,7 +107,7 @@ public sealed class RepositorioBajas(FabricaConexiones conexiones) : IRepositori
         var resumen = new ResumenBaja(perfiles, excepciones, permisos);
         var detalle = JsonSerializer.Serialize(new
         {
-            origen = s.Origen == OrigenBaja.Directorio ? "DIRECTORIO" : "MANUAL",
+            origen = s.Origen switch { OrigenBaja.Directorio => "DIRECTORIO", OrigenBaja.Sondeo => "SONDEO", _ => "MANUAL" },
             solicitadaPor = s.Operador,
             fechaDirectorio = s.FechaDirectorio?.ToString("yyyy-MM-dd"),
             perfilesCerrados = perfiles,
@@ -117,7 +118,7 @@ public sealed class RepositorioBajas(FabricaConexiones conexiones) : IRepositori
             INSERT rbac.evento_auditoria (id_operacion, tipo_evento, id_operador, id_colaborador, justificacion, detalle)
             VALUES (NEWID(), @tipo, @operador, @id, @motivo, @detalle)
             """, ct,
-            ("@tipo", s.Origen == OrigenBaja.Directorio ? "BAJA_POR_DIRECTORIO" : "BAJA_MANUAL"),
+            ("@tipo", porDirectorio ? "BAJA_POR_DIRECTORIO" : "BAJA_MANUAL"),
             ("@operador", operador),
             ("@id", idColaborador.Value),
             ("@motivo", (object?)s.Motivo ?? DBNull.Value),

@@ -9,6 +9,8 @@ using Msc.Rbac.Infrastructure.Perfiles;
 using Msc.Rbac.Infrastructure.Solicitudes;
 using Msc.Rbac.Infrastructure.Bajas;
 using Msc.Rbac.Infrastructure.Sesiones;
+using Msc.Rbac.Infrastructure.Directorio;
+using Msc.Rbac.Api.Features.Directorio;
 using System.Net;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication;
@@ -55,6 +57,16 @@ builder.Services.AddSingleton<IRevocacionSesiones, RevocacionSesionesRedis>();
 builder.Services.AddSingleton<ValidadorSesion>();
 builder.Services.AddSingleton<IRepositorioBajas, RepositorioBajas>();
 builder.Services.AddSingleton<ServicioBaja>();
+
+// Altas desde el directorio (T-13, HU12): revisión cada 10 minutos (solo en api1) y aviso simulado de AD.
+// El freno de seguridad (5 %) evita bajas masivas si el directorio responde incompleto (CP-31).
+builder.Services.AddSingleton(new ReglasSincronizacion(
+    builder.Configuration.GetValue("Directorio:PorcentajeMaximoBajas", 5),
+    builder.Configuration.GetValue("Directorio:MaximoBajasPorEjecucion", 10),
+    builder.Configuration.GetValue("Directorio:BajasSinFreno", 1)));
+builder.Services.AddSingleton<IRepositorioDirectorio, RepositorioDirectorio>();
+builder.Services.AddSingleton<ServicioSincronizacion>();
+builder.Services.AddHostedService<SondeoDirectorio>();
 
 // nginx (Linux) es la puerta de entrada: la API confía en sus encabezados X-Forwarded-For y X-Forwarded-Proto
 // para saber la IP real del usuario y que la conexión original fue HTTPS (T-17, CP-50).
