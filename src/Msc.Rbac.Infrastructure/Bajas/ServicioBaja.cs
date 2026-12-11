@@ -11,6 +11,12 @@ public enum OrigenBaja
 
     /// <summary>TI la da de baja desde el portal porque el aviso de RR. HH. no llegó a tiempo.</summary>
     Manual,
+
+    /// <summary>
+    /// La revisión periódica del directorio ya no la encuentra en AD (respaldo si el aviso se perdió, CP-06).
+    /// La sincronización registra su propia fila en rbac.ejecucion_sincronizacion.
+    /// </summary>
+    Sondeo,
 }
 
 /// <summary>Datos de una baja. <paramref name="Marca"/> es el rowversion que leyó el portal (T-17, solo baja manual).</summary>

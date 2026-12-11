@@ -58,6 +58,8 @@ $ambiente = [ordered]@{
   # Dirección pública del portal: con ella la API arma los enlaces de activación y recuperación de los correos (T-12).
   'Portal__Url'                      = $Portal
   'BaseDatos__InicializarAlArrancar' = $(if ($Instancia -eq 'api1') { 'true' } else { 'false' })
+  # La revisión periódica del directorio (T-13) corre solo en la Windows 1, cada 10 minutos.
+  'Directorio__Sondeo__Habilitado'   = $(if ($Instancia -eq 'api1') { 'true' } else { 'false' })
   # Servidor de evaluación: el profesor prueba la baja por aviso del directorio (T-13). En producción va apagado.
   'DirectorioSimulado__Habilitado'   = 'true'
   'Instancia'                        = $Instancia
