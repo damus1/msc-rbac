@@ -33,7 +33,9 @@ async function pedir<T>(metodo: string, ruta: string, cuerpo?: unknown): Promise
     } catch {
       /* respuesta sin cuerpo JSON: se usa el mensaje genérico (SEC-05) */
     }
-    if (respuesta.status === 401) mensaje = 'Su sesión terminó. Ingrese nuevamente.';
+    // Un 401 sin código de negocio es una sesión vencida. Si la API mandó su código (por ejemplo ERR-13 al
+    // ingresar con una contraseña equivocada), se respeta su mensaje.
+    if (respuesta.status === 401 && codigo === 'HTTP-401') mensaje = 'Su sesión terminó. Ingrese nuevamente.';
     if (respuesta.status === 404 && codigo === 'HTTP-404')
       mensaje = 'Esta función todavía no está disponible en el servidor.';
     throw new ErrorApi(codigo, mensaje, respuesta.status);

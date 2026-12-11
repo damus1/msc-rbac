@@ -10,17 +10,20 @@ import {
   crearContrasena,
   enlaceDelBuzon,
   ingresar,
+  necesitaEnApiReal,
   solicitarAcceso,
 } from './ayudas';
 
 // Casos de prueba del Hito 1 (informe EVA 2, sección 10). Cada prueba lleva el ID del caso.
 // En modo simulado se usa nuevo01 como persona sin cuenta (en los datos simulados lrojas ya tiene cuenta).
+// Contra la API real (PORTAL_URL) se saltan, con su motivo, los casos que necesitan algo que todavía no está en main.
 
 test.beforeEach(async ({ page }) => {
   await abrirPortal(page);
 });
 
 test('CP-01 a CP-04 · pedir acceso, aprobar con otro admin, crear contraseña e ingresar', async ({ page }) => {
+  necesitaEnApiReal('alta de nuevo01 desde el directorio (T-13) y correos con enlace (T-12)');
   // CP-01: la solicitud queda pendiente
   await solicitarAcceso(page, 'nuevo01');
   await expect(page.getByRole('status')).toContainText('Solicitud enviada');
@@ -57,6 +60,7 @@ test('CP-04 · cada rol llega a su pantalla', async ({ page }) => {
 });
 
 test('CP-15 · "Mis permisos" es solo lectura', async ({ page }) => {
+  necesitaEnApiReal('GET /api/mis-permisos');
   await ingresar(page, 'mgarcia', CLAVE_PRUEBA);
   await expect(page.getByRole('heading', { name: 'Mis permisos' })).toBeVisible();
   await expect(page.getByRole('cell', { name: 'FACTURADOR', exact: true })).toBeVisible();
@@ -65,6 +69,7 @@ test('CP-15 · "Mis permisos" es solo lectura', async ({ page }) => {
 });
 
 test('CP-19 · recuperar la contraseña con el enlace: la nueva funciona y la anterior no', async ({ page }) => {
+  necesitaEnApiReal('correos con enlace (T-12)');
   await page.getByRole('button', { name: 'Olvidé mi contraseña' }).click();
   await page.getByLabel('Usuario', { exact: true }).fill('lrojas');
   await page.getByRole('button', { name: 'Enviar enlace' }).click();
@@ -90,6 +95,7 @@ test('CP-26 · quien no está en el directorio no puede pedir acceso (ERR-01)', 
 });
 
 test('CP-26b · no se puede pedir acceso dos veces (ERR-02)', async ({ page }) => {
+  necesitaEnApiReal('alta de nuevo01 desde el directorio (T-13)');
   await solicitarAcceso(page, 'nuevo01');
   await expect(page.getByRole('status')).toContainText('Solicitud enviada');
   await page.getByRole('button', { name: '← Volver al ingreso' }).click();
@@ -98,6 +104,7 @@ test('CP-26b · no se puede pedir acceso dos veces (ERR-02)', async ({ page }) =
 });
 
 test('CP-33 · contraseñas débiles se rechazan (ERR-16)', async ({ page }) => {
+  necesitaEnApiReal('alta de nuevo01 desde el directorio (T-13) y correos con enlace (T-12)');
   await solicitarAcceso(page, 'nuevo01');
   await page.getByRole('button', { name: '← Volver al ingreso' }).click();
   await aprobarComoAdmin(page, 'nuevo01', 'Operador de muelle');
@@ -120,6 +127,7 @@ test('CP-43 · tras 5 intentos fallidos la cuenta se bloquea (ERR-14) con el mis
 });
 
 test('CP-43b · recuperar la contraseña desbloquea la cuenta', async ({ page }) => {
+  necesitaEnApiReal('correos con enlace (T-12)');
   for (let i = 0; i < 5; i++) await ingresar(page, 'jperez', 'equivocada');
   await ingresar(page, 'jperez', CLAVE_PRUEBA);
   await expect(alerta(page)).toContainText('ERR-14');
@@ -137,6 +145,7 @@ test('CP-43b · recuperar la contraseña desbloquea la cuenta', async ({ page })
 test('CP-44 · un enlace usado no sirve y al pedir uno nuevo el anterior queda invalidado (ERR-15)', async ({
   page,
 }) => {
+  necesitaEnApiReal('alta de nuevo01 desde el directorio (T-13) y correos con enlace (T-12)');
   await solicitarAcceso(page, 'nuevo01');
   await page.getByRole('button', { name: '← Volver al ingreso' }).click();
   await aprobarComoAdmin(page, 'nuevo01', 'Operador de muelle');
@@ -168,6 +177,7 @@ test('CP-44 · un enlace usado no sirve y al pedir uno nuevo el anterior queda i
 });
 
 test('CP-49 · recuperar responde igual exista o no la cuenta', async ({ page }) => {
+  necesitaEnApiReal('correos con enlace (T-12)');
   const pedir = async (usuario: string) => {
     await page.getByRole('button', { name: 'Olvidé mi contraseña' }).click();
     await page.getByLabel('Usuario', { exact: true }).fill(usuario);

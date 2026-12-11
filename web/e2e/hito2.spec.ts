@@ -1,5 +1,5 @@
 import { expect, Page, test } from '@playwright/test';
-import { abrirPortal, alerta, CLAVE_NUEVA, CLAVE_PRUEBA, cerrarSesion, ingresar } from './ayudas';
+import { abrirPortal, alerta, CLAVE_NUEVA, CLAVE_PRUEBA, cerrarSesion, ingresar, necesitaEnApiReal } from './ayudas';
 
 // Pruebas del Hito 2 (T-20): perfiles versionados, asignación, conflictos entre servidores, excepciones,
 // comparar y clonar, baja y cambio de contraseña. Corren contra la API simulada del portal.
@@ -16,6 +16,7 @@ async function verColaborador(page: Page, usuario: string) {
 }
 
 test.beforeEach(async ({ page }) => {
+  necesitaEnApiReal('API del Hito 2 (T-15, T-16, T-18, T-19)');
   await abrirPortal(page);
 });
 
