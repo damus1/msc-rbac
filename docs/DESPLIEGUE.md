@@ -137,6 +137,15 @@ El script descarga la última versión del código, compila la API, crea el grup
 sitio `msc-rbac-api` en el puerto 80, configura las variables de entorno y prueba `http://localhost/api/salud`.
 En la Windows 1, la primera vez crea la base `SecurityNetDemo` con los datos de prueba.
 
+### 4.6 Clave de la aplicación de prueba (consulta de permisos, T-22)
+
+Las aplicaciones satélite consultan permisos con su código y una clave (CP-42). La clave de la aplicación de prueba
+(la 10) queda solo en el Linux; a la base va su hash.
+
+1. En el Linux: `bash /opt/msc-rbac/deploy/linux/clave-aplicacion.sh`
+2. Copiar la línea que imprime (`.\4-clave-aplicacion.ps1 -Sistema 10 -Hash ...`) y pegarla en la Windows 1, en
+   PowerShell como administrador. Debe decir `LISTO`.
+
 ### 4.5 Comprobar
 
 | Qué | Dónde |
@@ -145,6 +154,7 @@ En la Windows 1, la primera vez crea la base `SecurityNetDemo` con los datos de 
 | Salud de la API | https://lcs-v2.alumnos.itlopez.com/api/salud |
 | Qué Windows respondió | Encabezado `X-Instancia` de la respuesta anterior (alterna entre .11 y .12) |
 | Buzón de prueba | https://lcs-v2.alumnos.itlopez.com/correo/ (usuario y clave en `CORREO_UI_AUTH`) |
+| Consulta de permisos de las aplicaciones | En el Linux: `curl -si -H "X-Aplicacion: 10" -H "X-Clave-Aplicacion: $(grep CLAVE_APP_CARGA /etc/msc-rbac/secretos.env \| cut -d= -f2)" http://127.0.0.1/api/aplicaciones/permisos/lrojas` → `200`; la primera vez `X-Cache: MISS`, la segunda `HIT` |
 
 ## 5. Actualizar a una versión nueva
 
@@ -161,6 +171,8 @@ Para desplegar una rama de prueba: en el Linux, `git checkout <rama>` antes del 
 | Estado de nginx, Redis y Mailpit (Linux) | `systemctl status nginx redis-server mailpit` |
 | Registros de nginx (Linux) | `tail -f /var/log/nginx/access.log` |
 | Consultar Redis (Linux) | `redis-cli -a "$(grep REDIS /etc/msc-rbac/secretos.env | cut -d= -f2)"` |
+| Ver la copia de permisos de un usuario en Redis (Linux) | En `redis-cli`: `GET msc-rbac:permisos:lrojas` y `GET msc-rbac:permisos-version:lrojas` |
+| Probar RD-02 (sin caché) | En las dos Windows, variable `Permisos__UsarCache=false` en el grupo de aplicaciones y `Restart-WebAppPool msc-rbac` |
 | Detener una API para probar CP-50 (Windows) | `Stop-WebAppPool msc-rbac` y luego `Start-WebAppPool msc-rbac` |
 | Consultar SQL Server (Windows 1) | `sqlcmd -S localhost -U sa -C` (pide la contraseña), o SQL Server Management Studio |
 | Registros de la API (Windows) | Visor de eventos → Registros de Windows → Aplicación |

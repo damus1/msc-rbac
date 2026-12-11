@@ -19,6 +19,8 @@ using Msc.Rbac.Infrastructure.Correo;
 using Msc.Rbac.Infrastructure.Enlaces;
 using Msc.Rbac.Infrastructure.Colaboradores;
 using Msc.Rbac.Infrastructure.Excepciones;
+using Msc.Rbac.Infrastructure.Permisos;
+using Msc.Rbac.Api.Features.Aplicaciones;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -71,6 +73,22 @@ builder.Services.AddSingleton(new ReglasSincronizacion(
 builder.Services.AddSingleton<IRepositorioDirectorio, RepositorioDirectorio>();
 builder.Services.AddSingleton<ServicioSincronizacion>();
 builder.Services.AddHostedService<SondeoDirectorio>();
+
+// Consulta de permisos para las aplicaciones satélite (T-22): Redis con 50 ms de espera máxima y SQL Server de respaldo.
+// Permisos__UsarCache=false apaga Redis para medir el camino sin caché (RD-02).
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton(new OpcionesPermisos(
+    builder.Configuration.GetValue("Permisos:UsarCache", true),
+    builder.Configuration.GetValue("Permisos:EsperaMaximaRedisMs", 50),
+    builder.Configuration.GetValue("Permisos:TtlMinutos", 10),
+    builder.Configuration.GetValue("Permisos:SegundosSinRedisTrasFalla", 5)));
+builder.Services.AddSingleton<IRepositorioPermisos, RepositorioPermisos>();
+builder.Services.AddSingleton<ICachePermisos, CachePermisosRedis>();
+builder.Services.AddSingleton<AutenticadorAplicaciones>();
+builder.Services.AddSingleton<ServicioConsultaPermisos>();
+// Outbox SQL -> Redis (D-12): aplica rbac.cambio_pendiente cada 2 s (reintentos) y antes de responder cada cambio.
+builder.Services.AddSingleton<ServicioCambiosPendientes>();
+builder.Services.AddHostedService<ProcesoCambiosPendientes>();
 
 // nginx (Linux) es la puerta de entrada: la API confía en sus encabezados X-Forwarded-For y X-Forwarded-Proto
 // para saber la IP real del usuario y que la conexión original fue HTTPS (T-17, CP-50).
@@ -125,6 +143,37 @@ if (app.Configuration.GetValue("BaseDatos:InicializarAlArrancar", false))
 app.UseForwardedHeaders();
 app.UseAuthentication();
 app.UseAuthorization();
+
+// Después de cualquier cambio (POST, PUT, DELETE en /api), y ANTES de que salga la respuesta, se aplican en Redis los
+// cambios de permisos que la operación dejó en rbac.cambio_pendiente. Así, cuando el portal recibe la confirmación,
+// las aplicaciones satélite ya no pueden recibir los permisos anteriores desde la caché (CP-41, RD-04).
+// Si Redis no responde en 1 s, la respuesta sale igual y el proceso de fondo lo reintenta.
+app.Use(async (contexto, siguiente) =>
+{
+    var metodo = contexto.Request.Method;
+    if (!HttpMethods.IsGet(metodo) && !HttpMethods.IsHead(metodo) && !HttpMethods.IsOptions(metodo)
+        && contexto.Request.Path.StartsWithSegments("/api"))
+    {
+        contexto.Response.OnStarting(async () =>
+        {
+            if (contexto.Response.StatusCode >= 400)
+                return;
+            try
+            {
+                await contexto.RequestServices.GetRequiredService<ServicioCambiosPendientes>()
+                    .AplicarAsync(CancellationToken.None)
+                    .WaitAsync(TimeSpan.FromSeconds(1));
+            }
+            catch (Exception ex)
+            {
+                contexto.RequestServices.GetRequiredService<ILogger<ServicioCambiosPendientes>>()
+                    .LogWarning(ex, "Los cambios de permisos quedan pendientes para el proceso de fondo.");
+            }
+        });
+    }
+    await siguiente(contexto);
+});
+
 app.UseFastEndpoints();
 
 app.Run();
