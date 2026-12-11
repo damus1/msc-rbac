@@ -171,6 +171,29 @@ Al aprobarse, el permiso rige de inmediato y **se quita solo** en la fecha de t�
 
 ---
 
+## 8b. Consulta de permisos para las aplicaciones (aplicaciones satélite)
+
+Para los equipos que operan las 37 aplicaciones de MSC (HU05). La aplicación no entra al portal: se identifica con su
+código y la clave que entrega TI (la clave se guarda como secreto de la aplicación, nunca en el código).
+
+1. Llamar a `GET /api/aplicaciones/permisos/{usuario}?sistema={codigo}` con los encabezados `X-Aplicacion: {codigo}` y
+   `X-Clave-Aplicacion: {clave}`.
+2. Leer la lista `permisos` (`dcSistema`, `sistema`, `dcPerfil`, `perfil`, `origen`). Lista vacía = sin acceso.
+3. Habilitar solo las opciones de los perfiles recibidos.
+
+| `X-Cache` | Qué significa |
+|---|---|
+| `HIT` | Salió de la memoria rápida (Redis). Es lo normal. |
+| `MISS` | Primera consulta o permisos recién cambiados: se leyó la base y se guardó en memoria. |
+| `DEGRADADO` | Redis no responde; se respondió igual desde la base de datos. |
+
+Cuando TI cambia los permisos en el portal, la siguiente consulta ya trae el cambio.
+
+| Respuesta | Qué hacer |
+|---|---|
+| `401` ERR-09 | Revisar código y clave de la aplicación; si TI acaba de cambiar la clave, esperar 1 minuto. |
+| `400` ERR-03 | `sistema` debe ser un número. |
+
 ## 9. Mensajes de error
 
 | Código | Qué significa | Qué hacer |

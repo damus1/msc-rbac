@@ -58,7 +58,7 @@ function cuerpo() {
   add(vineta('**HTTPS** lo termina el proxy del sitio publicado; nginx informa a la API que la conexión original fue HTTPS.'));
 
   add(h2('1.2', 'Ruta del despliegue', M));
-  add(p('El despliegue tiene siete pasos y se hace **en este orden**. Cada script se puede repetir sin problema.'));
+  add(p('El despliegue tiene ocho pasos y se hace **en este orden**. Cada script se puede repetir sin problema.'));
   add(figura(IMG + 'd-ruta.png', 'Orden de los pasos del capítulo 04.', { maxPx: 620 }));
 
   add(h2('1.3', 'Convenciones de este manual', M));
@@ -135,6 +135,7 @@ function cuerpo() {
     ['SQL_SA_PASSWORD', 'Contraseña del usuario `sa` de SQL Server', 'Sí', 'Sí'],
     ['REDIS_PASSWORD', 'Contraseña de Redis', 'Sí', 'Sí'],
     ['CORREO_UI_AUTH', 'Usuario y clave del buzón de prueba, forma `usuario:clave`', 'Sí', 'Sí'],
+    ['CLAVE_APP_CARGA', 'Clave de la aplicación satélite de prueba (código 10) para la consulta de permisos y la prueba de carga. La crea `clave-aplicacion.sh` (paso 7); a la base va solo su hash', 'Para el paso 7', 'Sí'],
   ], [2500, ANCHO - 2500 - 2500, 1350, 1150], { colMono: 0 }));
   add(espacio());
   add(h3('Dónde quedan'));
@@ -156,10 +157,18 @@ function cuerpo() {
     ['Correo__Puerto', 'Puerto SMTP', '`1025`', 'No'],
     ['Portal__Url', 'Dirección pública del portal, para los enlaces de los correos', 'Parámetro `-Portal`', 'No'],
     ['BaseDatos__InicializarAlArrancar', 'Aplicar los scripts de la base al arrancar', '`true` en api1, `false` en api2', 'No'],
+    ['Directorio__Sondeo__Habilitado', 'Revisión del directorio cada 10 minutos (T-13)', '`true` en api1, `false` en api2', 'No'],
     ['DirectorioSimulado__Habilitado', 'Encender la API que simula el aviso del directorio (T-13). En producción va apagada', '`true` en el servidor de evaluación', 'No'],
+    ['Instancia', 'Nombre de la instancia en los registros', '`api1` o `api2`', 'No'],
   ], [2900, 2400, ANCHO - 2900 - 2400 - 1150, 1150], { colMono: 0 }));
   add(espacio());
   add(nota('Todas son obligatorias para que la API arranque; el script las define siempre.'));
+  add(p('Opcionales, con valor por defecto en `appsettings.json` (consulta de permisos de las aplicaciones, T-22). Solo se cambian para las pruebas de rendimiento:'));
+  add(tabla(['Variable', 'Por defecto', 'Para qué'], [
+    ['Permisos__UsarCache', '`true`', '`false` apaga Redis en la consulta de permisos (escenario RD-02)'],
+    ['Permisos__EsperaMaximaRedisMs', '`50`', 'Lo máximo que se espera a Redis antes de responder desde SQL Server'],
+    ['Permisos__TtlMinutos', '`10`', 'Vida de la copia de permisos en Redis'],
+  ], [3300, 1400, ANCHO - 4700], { colMono: 0, size: 17 }));
 
   add(h2('3.4', 'Parámetros de los scripts', M));
   add(tabla(['Script', 'Parámetro', 'Valor por defecto', 'Para qué'], [
@@ -176,9 +185,9 @@ function cuerpo() {
   ], [2250, 1900, 2900, ANCHO - 7050], { colMono: 0, size: 17 }));
 
   // 04 ─────────────────────────────────────────────
-  add(h1('04', 'Instalación paso a paso', { mono: true, intro: 'Siete pasos, en este orden. Cada paso indica dónde se ejecuta, qué comandos copiar y cómo comprobar que terminó bien.' }));
+  add(h1('04', 'Instalación paso a paso', { mono: true, intro: 'Ocho pasos, en este orden. Cada paso indica dónde se ejecuta, qué comandos copiar y cómo comprobar que terminó bien.' }));
   add(rotulo('Al terminar este capítulo tendrá', C.navy, { before: 0 }));
-  ['El portal y la puerta de entrada funcionando en el Linux', 'SQL Server con la base y los datos semilla en la Windows 1', 'La API en IIS en las dos Windows, repartiendo la carga'].forEach((t) => add(vineta(t)));
+  ['El portal y la puerta de entrada funcionando en el Linux', 'SQL Server con la base y los datos semilla en la Windows 1', 'La API en IIS en las dos Windows, repartiendo la carga', 'La clave de la aplicación de prueba para la consulta de permisos'].forEach((t) => add(vineta(t)));
   add(espacio(120));
   const ubic = (servidor, quien) => franja([
     ['Dónde', [new Paragraph({ keepNext: true, spacing: { after: 0 }, children: [chip(servidor, C.navy)] })]],
@@ -186,7 +195,7 @@ function cuerpo() {
   ]);
 
   add(espacio(200, true));
-  add(L.fichaBloque({ etiqueta: 'Paso 1 de 7', num: 'Paso 1', titulo: 'Linux: portal, nginx, Redis y secretos', fondo: C.gris, mono: true,
+  add(L.fichaBloque({ etiqueta: 'Paso 1 de 8', num: 'Paso 1', titulo: 'Linux: portal, nginx, Redis y secretos', fondo: C.gris, mono: true,
     pares: [['Dónde', [new Paragraph({ keepNext: true, spacing: { after: 0 }, children: [chip('LINUX 10.80.0.10', C.navy)] })]], ['Cómo', 'Conexión Linux de Guacamole, como root']] }));
   add(codigo('LINUX 10.80.0.10 · bash · root', [
     'apt-get update && apt-get install -y git',
@@ -199,7 +208,7 @@ function cuerpo() {
   add(aviso('info', 'Para instalar en servidores con otras IP: `API1=<ip-windows-1> API2=<ip-windows-2> bash deploy/linux/instalar.sh` (capítulo 09).'));
 
   add(espacio(200, true));
-  add(L.fichaBloque({ etiqueta: 'Paso 2 de 7', num: 'Paso 2', titulo: 'Windows 1 y 2: instalar Git', fondo: C.gris, mono: true,
+  add(L.fichaBloque({ etiqueta: 'Paso 2 de 8', num: 'Paso 2', titulo: 'Windows 1 y 2: instalar Git', fondo: C.gris, mono: true,
     pares: [['Dónde', [new Paragraph({ keepNext: true, spacing: { after: 0 }, children: [chip('WINDOWS 1 Y 2', C.navy)] })]], ['Cómo', 'En cada Windows, PowerShell como administrador']] }));
   add(codigo('WINDOWS 1 Y 2 · PowerShell (administrador)', [
     'winget install --id Git.Git -e --silent --accept-package-agreements --accept-source-agreements',
@@ -207,7 +216,7 @@ function cuerpo() {
   add(aviso('atencion', '**Cerrar y abrir PowerShell** antes del paso 3, para que reconozca el comando `git`.'));
 
   add(espacio(200, true));
-  add(L.fichaBloque({ etiqueta: 'Paso 3 de 7', num: 'Paso 3', titulo: 'Windows 1 y 2: preparar el servidor', fondo: C.gris, mono: true,
+  add(L.fichaBloque({ etiqueta: 'Paso 3 de 8', num: 'Paso 3', titulo: 'Windows 1 y 2: preparar el servidor', fondo: C.gris, mono: true,
     pares: [['Dónde', [new Paragraph({ keepNext: true, spacing: { after: 0 }, children: [chip('WINDOWS 1 Y 2', C.navy)] })]], ['Cómo', 'En cada Windows, PowerShell como administrador']] }));
   add(codigo('WINDOWS 1 Y 2 · PowerShell (administrador)', [
     'git clone https://github.com/kashii1i/msc-rbac.git C:\\msc-rbac\\codigo',
@@ -219,7 +228,7 @@ function cuerpo() {
   add(aviso('error', 'Si después IIS muestra **"HTTP Error 500.19"**, falta el Hosting Bundle: repetir `1-preparar-servidor.ps1` y ejecutar `iisreset`.'));
 
   add(espacio(200, true));
-  add(L.fichaBloque({ etiqueta: 'Paso 4 de 7', num: 'Paso 4', titulo: 'Windows 1: SQL Server', fondo: C.gris, mono: true,
+  add(L.fichaBloque({ etiqueta: 'Paso 4 de 8', num: 'Paso 4', titulo: 'Windows 1: SQL Server', fondo: C.gris, mono: true,
     pares: [['Dónde', [new Paragraph({ keepNext: true, spacing: { after: 0 }, children: [chip('WINDOWS 1 · 10.80.0.11', C.navy)] })]], ['Cómo', 'PowerShell como administrador']] }));
   add(codigo('WINDOWS 1 · PowerShell (administrador)', [
     'cd C:\\msc-rbac\\codigo\\deploy\\windows',
@@ -230,7 +239,7 @@ function cuerpo() {
   add(aviso('info', 'La primera vez pide **pegar la línea de contraseñas** (sección 3.2). Después queda guardada y no se vuelve a pedir.', 'Contraseñas'));
 
   add(espacio(200, true));
-  add(L.fichaBloque({ etiqueta: 'Paso 5 de 7', num: 'Paso 5', titulo: 'Windows 1: desplegar la API (api1)', fondo: C.gris, mono: true,
+  add(L.fichaBloque({ etiqueta: 'Paso 5 de 8', num: 'Paso 5', titulo: 'Windows 1: desplegar la API (api1)', fondo: C.gris, mono: true,
     pares: [['Dónde', [new Paragraph({ keepNext: true, spacing: { after: 0 }, children: [chip('WINDOWS 1 · 10.80.0.11', C.navy)] })]], ['Cómo', 'PowerShell como administrador · antes que la Windows 2']] }));
   add(codigo('WINDOWS 1 · PowerShell (administrador)', [
     'cd C:\\msc-rbac\\codigo\\deploy\\windows',
@@ -241,7 +250,7 @@ function cuerpo() {
   add(aviso('error', 'Si IIS muestra **"HTTP Error 500.30"**, la API no pudo arrancar porque no llega a SQL Server o a Redis: revisar el Visor de eventos y comprobar que ambos respondan.'));
 
   add(espacio(200, true));
-  add(L.fichaBloque({ etiqueta: 'Paso 6 de 7', num: 'Paso 6', titulo: 'Windows 2: desplegar la API (api2)', fondo: C.gris, mono: true,
+  add(L.fichaBloque({ etiqueta: 'Paso 6 de 8', num: 'Paso 6', titulo: 'Windows 2: desplegar la API (api2)', fondo: C.gris, mono: true,
     pares: [['Dónde', [new Paragraph({ keepNext: true, spacing: { after: 0 }, children: [chip('WINDOWS 2 · 10.80.0.12', C.navy)] })]], ['Cómo', 'PowerShell como administrador · después de la Windows 1']] }));
   add(codigo('WINDOWS 2 · PowerShell (administrador)', [
     'cd C:\\msc-rbac\\codigo\\deploy\\windows',
@@ -251,7 +260,17 @@ function cuerpo() {
   add(aviso('resultado', 'La prueba de `http://localhost/api/salud` termina bien en la Windows 2.'));
 
   add(espacio(200, true));
-  add(L.fichaBloque({ etiqueta: 'Paso 7 de 7', num: 'Paso 7', titulo: 'Verificar el despliegue', fondo: C.gris, mono: true,
+  add(L.fichaBloque({ etiqueta: 'Paso 7 de 8', num: 'Paso 7', titulo: 'Clave de la aplicación de prueba', fondo: C.gris, mono: true,
+    pares: [['Dónde', [new Paragraph({ keepNext: true, spacing: { after: 0 }, children: [chip('LINUX', C.navy), new TextRun({ text: '  →  ' }), chip('WINDOWS 1', C.navy)] })]], ['Cómo', 'Linux como root; luego PowerShell como administrador en la Windows 1']] }));
+  add(p('Las aplicaciones satélite consultan permisos con su código y una clave (CP-42). La clave de la aplicación de prueba (código 10) se genera en el Linux y **queda solo ahí**; a la base de datos va solo su hash SHA-256, que no es secreto.'));
+  add(codigo('LINUX 10.80.0.10 · bash · root', ['bash /opt/msc-rbac/deploy/linux/clave-aplicacion.sh']));
+  add(p('El script imprime una línea de PowerShell con el hash. Copiarla y ejecutarla en la Windows 1:'));
+  add(codigo('WINDOWS 1 · PowerShell (administrador)', ['cd C:\\msc-rbac\\codigo\\deploy\\windows; .\\4-clave-aplicacion.ps1 -Sistema 10 -Hash <hash que imprimió el Linux>']));
+  add(aviso('resultado', '`LISTO: clave registrada para la aplicación 10.` Las dos API la aceptan en a lo más 1 minuto.'));
+  add(aviso('info', 'Si el portapapeles de Guacamole no pega en la Windows, escribir la línea a mano: el hash son 64 caracteres hexadecimales. Si se equivoca un carácter, la consulta responde 401 y basta con repetir este paso.'));
+
+  add(espacio(200, true));
+  add(L.fichaBloque({ etiqueta: 'Paso 8 de 8', num: 'Paso 8', titulo: 'Verificar el despliegue', fondo: C.gris, mono: true,
     pares: [['Dónde', [new Paragraph({ keepNext: true, spacing: { after: 0 }, children: [chip('NAVEGADOR', C.navy)] })]], ['Cómo', 'Desde cualquier equipo con acceso al sitio']] }));
   add(p('Se hace desde cualquier navegador. El detalle está en el capítulo 06.'));
 
@@ -266,15 +285,19 @@ function cuerpo() {
     ['database/legado/03_datos_semilla.sql', 'Personas, empresa y agencias sintéticas del taller'],
     ['database/rbac/001_esquema.sql', 'Esquema `rbac` del sistema nuevo'],
     ['database/rbac/002_bitacora.sql', 'Bitácora de auditoría'],
-    ['database/rbac/003_datos_semilla.sql', 'Usuarios del plan de pruebas: `rsalas` y `ctorres` (Administradores TI) y `nuevo01` (solo existe en el directorio)'],
+    ['database/rbac/003_datos_semilla.sql', 'Departamentos, aplicaciones, colaboradores y perfiles del plan de pruebas, con sus permisos migrados del sistema anterior'],
+    ['database/rbac/004_cuentas_prueba.sql', 'Cuentas del portal de `rsalas`, `ctorres` (Administradores TI), `lrojas`, `mgarcia` y `jperez` (Colaboradores). Solo guarda el hash de la contraseña'],
+    ['database/rbac/005_adjuntos_entrevista.sql', 'Formatos de respaldo de las excepciones acordados con el profesor (.msg, PDF, Word, JPG, PNG)'],
+    ['database/rbac/006_recalcular_permisos.sql', 'Procedimiento que recalcula los permisos efectivos (perfiles + concesiones − retiros)'],
   ], [3900, ANCHO - 3900], { colMono: 0, size: 17 }));
   add(espacio());
   add(nota('Los scripts `00` a `03` de `database/legado` son la base demo de MSC.Security entregada por el docente en el material del Taller Integrado, copiados sin cambios.'));
   add(h2('5.2', 'Cuentas de prueba', M));
-  add(aviso('pendiente', 'Las cuentas de prueba con contraseña se crean con el script `database/rbac/004_cuentas_prueba.sql`, que está en la rama principal de José y todavía no en esta versión de la documentación. Confirmar la lista de scripts al fusionar.'));
+  add(p('Las cuentas con contraseña las crea `database/rbac/004_cuentas_prueba.sql` (sección 5.1).'));
   add(tabla(['Usuario', 'Rol / situación'], [
     ['rsalas, ctorres', 'Administradores TI (dos, para probar la separación de funciones)'],
-    ['lrojas, jperez, mgarcia, admin', 'Colaboradores con perfiles migrados'],
+    ['lrojas, jperez, mgarcia', 'Colaboradores con cuenta y perfiles migrados'],
+    ['admin', 'Colaborador con perfiles migrados, sin cuenta del portal'],
     ['nuevo01', 'Solo existe en el directorio simulado (CP-05)'],
     ['noexiste', 'No existe en ninguna parte (CP-26, CP-49)'],
     ['csoto', 'Usuario legado no vigente'],
@@ -283,7 +306,7 @@ function cuerpo() {
   add(aviso('atencion', 'La contraseña de las cuentas de prueba **no está en este manual**: la entrega el equipo por un canal aparte (SEC-04).'));
 
   // 06 ─────────────────────────────────────────────
-  add(h1('06', 'Verificación posterior', { mono: true, intro: 'Comprobaciones para dar por terminado el despliegue. Todas se hacen desde un navegador.' }));
+  add(h1('06', 'Verificación posterior', { mono: true, intro: 'Comprobaciones para dar por terminado el despliegue. Se hacen desde un navegador, salvo la 6 (en una Windows) y la 7 (en el Linux).' }));
   add(tabla(['#', 'Qué comprobar', 'Dónde', 'Resultado esperado'], [
     ['1', 'Portal', 'https://lcs-v2.alumnos.itlopez.com/', 'Se abre la pantalla **Ingresar** del Portal de Accesos'],
     ['2', 'Salud de la API', 'https://lcs-v2.alumnos.itlopez.com/api/salud', 'Respuesta con `"sql": "OK"` y `"redis": "OK"`'],
@@ -291,9 +314,15 @@ function cuerpo() {
     ['4', 'Buzón de prueba', 'https://lcs-v2.alumnos.itlopez.com/correo/', 'Pide usuario y clave (`CORREO_UI_AUTH`) y muestra el buzón'],
     ['5', 'Inicio de sesión', 'Portal, con una cuenta de prueba (sección 5.2)', 'Entra al portal y muestra el menú del rol'],
     ['6', 'Sesión en los dos servidores (CP-50)', 'Con la sesión iniciada, recargar el portal varias veces y luego apagar la API de una Windows (`Stop-WebAppPool msc-rbac`)', 'Sigue dentro aunque `X-Instancia` cambie de servidor o uno esté apagado. Al final, `Start-WebAppPool msc-rbac`'],
+    ['7', 'Consulta de permisos de las aplicaciones (T-22)', 'Linux, el comando de abajo, dos veces', 'La primera `200 MISS`, la segunda `200 HIT`, con los mismos permisos de `lrojas`'],
   ], [500, 2300, 3400, ANCHO - 6200], { colFuerte: 0, size: 17 }));
   add(espacio());
-  add(aviso('pendiente', 'Prueba de la baja por aviso del directorio (T-13): disponible cuando se fusione el PR #31. La guía está en `docs/BAJAS-Y-SESIONES.md` del repositorio.', 'Pendiente · prueba de bajas'));
+  add(codigo('LINUX 10.80.0.10 · bash · root · comprobación 7', [
+    'K=$(grep CLAVE_APP_CARGA /etc/msc-rbac/secretos.env | cut -d= -f2)',
+    'curl -s -w \' -> %{http_code} %header{x-cache}\\n\' -H \'X-Aplicacion: 10\' -H "X-Clave-Aplicacion: $K" http://127.0.0.1/api/aplicaciones/permisos/lrojas',
+  ]));
+  add(nota('Con una clave incorrecta responde `401`. Si Redis está detenido responde igual, con `DEGRADADO` (modo degradado, RD-03).'));
+  add(aviso('info', 'Las bajas (por aviso del directorio y manual) se prueban con el procedimiento 3.3 del Manual de usuario; el detalle técnico está en `docs/BAJAS-Y-SESIONES.md` del repositorio.'));
   add(aviso('info', 'Para ver el encabezado `X-Instancia`: en el navegador, abrir las herramientas de desarrollo (F12) → pestaña **Red** → seleccionar la solicitud a `/api/salud` → **Encabezados de respuesta**.'));
 
   add(h3('Siguiente paso'));
@@ -305,7 +334,10 @@ function cuerpo() {
   add(codigo('LINUX 10.80.0.10 · bash · root', ['cd /opt/msc-rbac && git pull && bash deploy/linux/instalar.sh']));
   add(paso(2, '**Cada Windows** (descarga, compila y reemplaza la API):', M));
   add(codigo('WINDOWS 1 Y 2 · PowerShell (administrador)', ['cd C:\\msc-rbac\\codigo\\deploy\\windows', '.\\3-desplegar-api.ps1 -Instancia api1   # en la Windows 1', '.\\3-desplegar-api.ps1 -Instancia api2   # en la Windows 2']));
-  add(aviso('info', 'Para desplegar una rama de prueba: en el Linux, `git checkout <rama>` antes del paso 1; en las Windows, `-Rama <rama>` (y `-Repo <url>` si la rama está en un fork).'));
+  add(aviso('info', ['Para desplegar una rama de prueba del repositorio principal: en el Linux, `git checkout <rama>` antes del paso 1; en las Windows, `-Rama <rama>`.',
+    'Si la rama está en un **fork**, el script no la encuentra en el repositorio principal. Primero se trae con un nombre corto y luego se despliega con ese nombre:',
+    ...L.codigo('WINDOWS 1 Y 2 · PowerShell (administrador)', ['git -C C:/msc-rbac/codigo fetch <url-del-fork> +<rama>:refs/remotes/origin/prueba', '.\\3-desplegar-api.ps1 -Instancia api1 -Rama prueba']),
+    'Al terminar la prueba, volver a desplegar `main` (sin `-Rama`).'], 'Ramas de prueba'));
 
   // 08 ─────────────────────────────────────────────
   add(h1('08', 'Operación', { mono: true, intro: 'Comandos habituales para revisar el estado del sistema y ejecutar pruebas.' }));
@@ -314,8 +346,11 @@ function cuerpo() {
     ['Registros de nginx', 'Linux', '`tail -f /var/log/nginx/access.log`'],
     ['Consultar Redis', 'Linux', '`redis-cli -a "$(grep REDIS /etc/msc-rbac/secretos.env | cut -d= -f2)"`'],
     ['Detener una API para probar CP-50', 'Windows', '`Stop-WebAppPool msc-rbac` y luego `Start-WebAppPool msc-rbac`'],
-    ['Consultar SQL Server', 'Windows 1', '`sqlcmd -S localhost -U sa -C` (pide la contraseña), o SQL Server Management Studio'],
-    ['Registros de la API', 'Windows', 'Visor de eventos → Registros de Windows → Aplicación'],
+    ['Consultar SQL Server', 'Windows 1', 'SQL Server Management Studio, o `sqlcmd -S localhost -U sa -C` si `sqlcmd` está instalado (SQL Server Express no siempre lo agrega)'],
+    ['Ver la copia de permisos de un usuario', 'Linux', 'En `redis-cli`: `GET msc-rbac:permisos:lrojas` y `GET msc-rbac:permisos-version:lrojas`'],
+    ['Probar RD-02 (consulta sin caché)', 'Windows 1 y 2', 'Agregar `Permisos__UsarCache=false` al grupo de aplicaciones y `Restart-WebAppPool msc-rbac`'],
+    ['Probar RD-03 (Redis caído)', 'Linux', '`systemctl stop redis-server`, consultar, y `systemctl start redis-server`'],
+    ['Registros de la API', 'Windows', 'Visor de eventos → Registros de Windows → Aplicación. Las caídas de Redis dejan el aviso `ALERTA (RD-03)`'],
   ], [2700, 1300, ANCHO - 4000], { colFuerte: 0, size: 17 }));
 
   // 09 ─────────────────────────────────────────────
@@ -337,6 +372,10 @@ function cuerpo() {
     ['configuracion-windows.sh dice que falta secretos.env', 'El Linux no está configurado', 'Ejecutar primero `deploy/linux/instalar.sh` (paso 1).'],
     ['Error al descargar SQL Server Express', 'Cambió el enlace de Microsoft', 'Descargar "SQL Server Express 2025" a mano y dejar el instalador (`SQLEXPR_x64_ESN.exe` en Windows en español) en `C:\\msc-rbac\\sql`.'],
     ['instalar.sh se detiene por valores CAMBIAR', 'La plantilla de secretos (opción B) no se completó', 'Escribir las contraseñas en `/etc/msc-rbac/secretos.env` y repetir.'],
+    ['La consulta de permisos de las aplicaciones responde 401', 'La clave no coincide con el hash guardado, o se registró hace menos de 1 minuto', 'Esperar 1 minuto; si sigue, repetir el paso 7 copiando el hash completo.'],
+    ['La consulta de permisos responde `X-Cache: DEGRADADO`', 'La API no llega a Redis', '`systemctl status redis-server` en el Linux. El sistema sigue respondiendo desde SQL Server mientras tanto.'],
+    ['"sqlcmd no se reconoce" en la Windows 1', 'SQL Server Express no agregó `sqlcmd` al PATH', 'Usar SQL Server Management Studio. Los pasos de este manual no necesitan `sqlcmd`.'],
+    ['En Guacamole el teclado no escribe en la Windows', 'El foco quedó en otra conexión abierta en la misma pestaña', 'Cerrar las otras conexiones de la pestaña (miniaturas abajo a la derecha) o abrir la conexión en una pestaña nueva y hacer clic dentro de la ventana.'],
   ];
   prob.forEach(([s, c, q]) => add(aviso('error', [
     new Paragraph({ children: [new TextRun({ text: 'Causa probable: ', bold: true, size: 19 }), ...L.runs(c, { size: 19 })], spacing: { after: 40 } }),
@@ -346,8 +385,7 @@ function cuerpo() {
   // 11 ─────────────────────────────────────────────
   add(h1('11', 'Pendientes conocidos', { mono: true, intro: 'Puntos que todavía no están resueltos en la versión desplegada. Se mantienen identificados para verificarlos.' }));
   add(aviso('pendiente', 'La API usa el usuario `sa` de SQL Server. El diseño (RI-06, CP-38) pide un usuario propio de la aplicación con permisos mínimos; se agregará junto con los scripts de la base.', 'Pendiente · usuario de SQL Server'));
-  add(aviso('pendiente', 'La sesión sirve en las dos Windows: las llaves de protección de datos están en Redis (PR #29) y la prueba CP-50 pasó en el ambiente el 09-12-2026, incluso con una Windows apagada. Falta que la API confíe en los encabezados del proxy (`UseForwardedHeaders`), que viene en el PR #31.', 'Pendiente · encabezados del proxy'));
-  add(aviso('pendiente', 'El envío de correos queda configurado (`Correo__Servidor` y `Correo__Puerto` apuntan a Mailpit en el Linux); lo usará la API cuando implemente la aprobación de solicitudes. Verificar con la versión de la API que se entregue.', 'Pendiente · envío de correos'));
+  add(aviso('pendiente', 'Los procedimientos fachada que mantienen los nombres que usan las aplicaciones legadas (T-23, RF-08) y la consulta de la bitácora desde el portal (T-24) están en construcción; este manual se actualizará cuando se desplieguen.', 'Pendiente · T-23 y T-24'));
   return out;
 }
 

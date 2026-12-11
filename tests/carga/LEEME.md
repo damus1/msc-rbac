@@ -26,8 +26,14 @@ y la clave de la aplicación de prueba en `/etc/msc-rbac/secretos.env` como `CLA
 `rbac.aplicacion.clave_hash` de la aplicación 10). Ambas cosas las deja listas `bash deploy/linux/clave-aplicacion.sh`
 (ver docs/DESPLIEGUE.md, sección 4.6).
 
-1. Cargar los datos sintéticos (en la Windows 1, con `sqlcmd` o SQL Server Management Studio):
-   `sqlcmd -S localhost -U sa -C -i C:\msc-rbac\codigo\tests\carga\datos-sinteticos.sql`
+1. Cargar los datos sintéticos en la Windows 1, PowerShell como administrador (no necesita `sqlcmd`, que SQL Server
+   Express no siempre instala):
+   ```powershell
+   cd C:\msc-rbac\codigo\tests\carga
+   .\ejecutar-sql.ps1 datos-sinteticos.sql
+   ```
+   Debe mostrar `colaboradores_sinteticos = 1000` y `permisos_efectivos = 8000` (aprox.). Al terminar todas las
+   mediciones: `.\ejecutar-sql.ps1 borrar-datos-sinteticos.sql`.
 2. En el Linux:
    ```bash
    cd /opt/msc-rbac && git pull
