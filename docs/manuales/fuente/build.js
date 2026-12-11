@@ -18,7 +18,7 @@ function documento(m, paginas) {
       { properties: { page: { size: { width: 11906, height: 16838 }, margin: { top: 0, bottom: 0, left: 0, right: 0, header: 0, footer: 0 } } },
         children: m.portada() },
       { properties: { page: { size: { width: 11906, height: 16838 }, margin: { top: 1500, bottom: 1250, left: 1247, right: 1134, header: 600, footer: 560 } } },
-        headers: { default: L.encabezado(m.titulo.split(' · ')[1], 'Versión 1.1 · 11-12-2026') },
+        headers: { default: L.encabezado(m.titulo.split(' · ')[1], 'Versión 1.2 · 11-12-2026') },
         footers: { default: L.pie('Proyecto Integrado TIHV43 · INACAP · Grupo LCS v2') },
         children: [...indice, ...cuerpo] },
     ],

@@ -384,7 +384,7 @@ module.exports = { setPasoOscuro, setCodigoOscuro, d, C, F, ANCHO, NADA, SIN_BOR
 
 // Ficha de metadatos de la portada (idéntica en los dos manuales: parte de la identidad común).
 const META = [
-  ['Versión', '1.1'], ['Fecha', '11-12-2026'], ['Proyecto', 'Proyecto Integrado TIHV43 · EVA 3'],
+  ['Versión', '1.2'], ['Fecha', '11-12-2026'], ['Proyecto', 'Proyecto Integrado TIHV43 · EVA 3'],
   ['Equipo', 'Catalina Cubillos · José Morales (grupo LCS v2)'], ['Ambiente', 'https://lcs-v2.alumnos.itlopez.com'],
 ];
 function metadatos(margenIzq) {

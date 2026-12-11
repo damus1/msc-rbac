@@ -133,7 +133,20 @@ function cuerpo() {
   fig('u-solicitud-enviada', 'Solicitud de acceso enviada.', { px: 310 });
   add(paso(4, 'Un **Administrador TI** revisa la solicitud y la aprueba con un perfil inicial (procedimiento 3.1).'));
   add(paso(5, 'Le llega un **correo con un enlace**. Ábralo: el enlace sirve **una sola vez** y **vence en 15 minutos**.', { keepNext: true }));
-  add(capturaPendiente('Correo con el enlace para crear la contraseña (buzón de prueba).', { indent: IND }));
+  add(codigo('CORREO · De: portal-accesos@msc.example · Asunto: Active su cuenta del portal de accesos', [
+    'Hola Nuevo Ingreso:',
+    '',
+    'Su solicitud de acceso al Portal de Accesos de MSC Chile fue aprobada.',
+    'Para activar su cuenta (nuevo01), abra este enlace y cree su contraseña:',
+    '',
+    'https://lcs-v2.alumnos.itlopez.com/#activar=<código del enlace>',
+    '',
+    'El enlace sirve una sola vez y vence en 15 minutos. Si venció, pida uno nuevo en el portal',
+    'con "Mi enlace venció: pedir otro".',
+    '',
+    'Si usted no pidió acceso, ignore este correo.',
+  ]));
+  add(nota('Texto exacto que envía el portal. El código del enlace es distinto en cada correo. En el ambiente de evaluación los correos llegan al buzón de prueba (sección A).'));
   add(paso(6, 'Escriba su contraseña nueva dos veces.'));
   add(paso(7, 'Presione **Crear contraseña**.', { keepNext: true }));
   fig('u-crear-contrasena', 'Crear la contraseña. A: código del enlace, si lo escribe a mano.', { px: 330 });

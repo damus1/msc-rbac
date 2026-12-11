@@ -289,6 +289,7 @@ function cuerpo() {
     ['database/rbac/004_cuentas_prueba.sql', 'Cuentas del portal de `rsalas`, `ctorres` (Administradores TI), `lrojas`, `mgarcia` y `jperez` (Colaboradores). Solo guarda el hash de la contraseña'],
     ['database/rbac/005_adjuntos_entrevista.sql', 'Formatos de respaldo de las excepciones acordados con el profesor (.msg, PDF, Word, JPG, PNG)'],
     ['database/rbac/006_recalcular_permisos.sql', 'Procedimiento que recalcula los permisos efectivos (perfiles + concesiones − retiros)'],
+    ['database/rbac/007_procedimientos_fachada.sql', 'Procedimientos fachada (T-23): las aplicaciones legadas siguen llamando a los mismos procedimientos, que ahora leen los permisos del RBAC. Los originales quedan en el esquema `legado` para volver atrás'],
   ], [3900, ANCHO - 3900], { colMono: 0, size: 17 }));
   add(espacio());
   add(nota('Los scripts `00` a `03` de `database/legado` son la base demo de MSC.Security entregada por el docente en el material del Taller Integrado, copiados sin cambios.'));
@@ -323,6 +324,9 @@ function cuerpo() {
   ]));
   add(nota('Con una clave incorrecta responde `401`. Si Redis está detenido responde igual, con `DEGRADADO` (modo degradado, RD-03).'));
   add(aviso('info', 'Las bajas (por aviso del directorio y manual) se prueban con el procedimiento 3.3 del Manual de usuario; el detalle técnico está en `docs/BAJAS-Y-SESIONES.md` del repositorio.'));
+  add(p('**Prueba de regresión de los procedimientos fachada** (T-23, CP-16): confirma que las aplicaciones legadas reciben la misma respuesta que antes de la migración. En la Windows 1, PowerShell como administrador:'));
+  add(codigo('WINDOWS 1 · PowerShell (administrador)', ['cd C:\\msc-rbac\\codigo\\tests\\carga', '.\\ejecutar-sql.ps1 ..\\..\\database\\pruebas\\regresion_fachada.sql']));
+  add(aviso('resultado', 'Una fila por colaborador comparado y un resumen sin diferencias, y al final `LISTO`. Si hay diferencias, el script termina con error y muestra qué colaborador no coincide.'));
   add(aviso('info', 'Para ver el encabezado `X-Instancia`: en el navegador, abrir las herramientas de desarrollo (F12) → pestaña **Red** → seleccionar la solicitud a `/api/salud` → **Encabezados de respuesta**.'));
 
   add(h3('Siguiente paso'));
@@ -385,7 +389,6 @@ function cuerpo() {
   // 11 ─────────────────────────────────────────────
   add(h1('11', 'Pendientes conocidos', { mono: true, intro: 'Puntos que todavía no están resueltos en la versión desplegada. Se mantienen identificados para verificarlos.' }));
   add(aviso('pendiente', 'La API usa el usuario `sa` de SQL Server. El diseño (RI-06, CP-38) pide un usuario propio de la aplicación con permisos mínimos; se agregará junto con los scripts de la base.', 'Pendiente · usuario de SQL Server'));
-  add(aviso('pendiente', 'Los procedimientos fachada que mantienen los nombres que usan las aplicaciones legadas (T-23, RF-08) y la consulta de la bitácora desde el portal (T-24) están en construcción; este manual se actualizará cuando se desplieguen.', 'Pendiente · T-23 y T-24'));
   return out;
 }
 
