@@ -2,13 +2,15 @@ import { defineConfig } from '@playwright/test';
 
 // Pruebas de punta a punta del portal (plan de pruebas, sección 10.1: Playwright con Microsoft Edge a 1366 × 768).
 // Por defecto levantan el portal en modo simulado. Con PORTAL_URL se prueban contra un portal ya levantado
-// (por ejemplo, conectado a la API real).
+// (por ejemplo, conectado a la API real). Ahí corren de a una: comparten cuentas de prueba reales (bloqueos,
+// contraseñas y correos) y en paralelo se pisarían.
 const urlExterna = process.env.PORTAL_URL;
 
 export default defineConfig({
   testDir: './e2e',
   timeout: 30_000,
-  fullyParallel: true,
+  fullyParallel: !urlExterna,
+  workers: urlExterna ? 1 : undefined,
   retries: process.env.CI ? 1 : 0,
   reporter: [['list'], ['html', { outputFolder: 'informe-pruebas', open: 'never' }]],
   use: {

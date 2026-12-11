@@ -5,6 +5,8 @@ title MSC RBAC - pruebas del portal (Playwright)
 rem Corre las pruebas de punta a punta del Hito 1 en Microsoft Edge a 1366 x 768 (plan de pruebas, seccion 10.1).
 rem Sin argumentos usa el portal en modo simulado. Para probar contra la API real, con el portal ya levantado:
 rem   .\scripts\probar-web.cmd http://localhost:5173
+rem Contra los servidores (pide el usuario y clave del buzon Mailpit):
+rem   .\scripts\probar-web.cmd https://lcs-v2.alumnos.itlopez.com
 where npm >nul 2>nul || (echo [ERROR] Node.js no esta instalado. Instale la version LTS desde nodejs.org & goto fin)
 
 echo [1/2] Revisando dependencias...
@@ -13,6 +15,8 @@ call npm install --no-fund --no-audit || goto fallo
 echo.
 echo [2/2] Ejecutando pruebas...
 if not "%~1"=="" set PORTAL_URL=%~1
+rem Contra los servidores, los enlaces se leen del buzon Mailpit, que pide usuario y clave (MP_UI_AUTH en el Linux).
+if defined PORTAL_URL if not defined BUZON_AUTH set /p BUZON_AUTH=Usuario y clave del buzon Mailpit (usuario:clave): 
 call npx playwright test
 if errorlevel 1 (
   echo.
