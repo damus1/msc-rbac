@@ -1,6 +1,6 @@
 // Manual de usuario: personalidad visual y orientada a tareas (acento azul tecnológico, portada clara, fichas por rol).
 const L = require('./lib.js');
-const { d, C, ANCHO, SIN_BORDES, p, nota, vineta, h1, h2, h3, rotulo, tabla, espacio, aviso, figura, capturaPendiente, paso, ficha, franja, etiquetaProc, ANCHO_NUM, chip } = L;
+const { d, C, ANCHO, SIN_BORDES, p, nota, vineta, h1, h2, h3, rotulo, tabla, espacio, aviso, figura, capturaPendiente, paso, ficha, franja, etiquetaProc, ANCHO_NUM, chip, codigo } = L;
 const { Paragraph, TextRun, Table, TableRow, WidthType, TableLayoutType, HeightRule } = d;
 const IMG = __dirname + '/img/r/';
 const IND = L.ANCHO_NUM;
@@ -88,6 +88,7 @@ function cuerpo() {
   add(tabla(['Rol', 'Qué puede hacer', 'Lea'], [
     ['Colaborador', 'Cualquier persona de MSC. Ve sus propios permisos y cambia su contraseña.', 'Capítulo 2'],
     ['Administrador TI', 'Aprueba accesos, asigna perfiles, maneja excepciones y da de baja.', 'Capítulos 2 y 3'],
+    ['Aplicación satélite', 'Equipo que opera una de las 37 aplicaciones de MSC. Su aplicación consulta los permisos de cada persona; no entra al portal.', 'Capítulo 4'],
   ], [2200, ANCHO - 2200 - 1800, 1800], { colFuerte: 0 }));
   add(espacio());
   add(h2('1.3', 'Cómo leer este manual'));
@@ -269,7 +270,29 @@ function cuerpo() {
   errores(['ERR-03', 'ERR-04', 'ERR-05']);
 
   // 4 ─────────────────────────────────────────────
-  add(h1('4', 'Mensajes de error', { intro: 'Catálogo completo de los mensajes que puede mostrar el portal, en orden de código.' }));
+  add(h1('4', 'Consulta de permisos para las aplicaciones', { intro: 'Para los equipos que operan las aplicaciones satélite (HU05). La aplicación pregunta qué puede hacer una persona y el sistema responde en milisegundos, sin pasar por el portal.' }));
+  proc('4.1', 'Consultar los permisos de una persona desde una aplicación', { rol: ['Aplicación satélite'], objetivo: 'Saber, desde su aplicación, qué perfiles tiene una persona en ella antes de mostrarle las opciones de menú.', requisitos: 'El **código de la aplicación** y su **clave**, entregados por TI. La clave se guarda como secreto de la aplicación, nunca en el código.' });
+  add(paso(1, 'Su aplicación llama a la dirección de consulta con el **usuario** de la persona. Con `?sistema=` recibe solo los permisos de su aplicación:'));
+  add(codigo('SOLICITUD · HTTP', ['GET https://lcs-v2.alumnos.itlopez.com/api/aplicaciones/permisos/lrojas?sistema=20', 'X-Aplicacion: 20', 'X-Clave-Aplicacion: <clave entregada por TI>']));
+  add(paso(2, 'Lee la respuesta: la lista **permisos** con el sistema, el perfil y de dónde viene cada permiso.', { keepNext: true }));
+  add(codigo('RESPUESTA · 200', ['{ "usuario": "lrojas", "version": 1,', '  "permisos": [ { "dcSistema": 20, "sistema": "Operaciones Demo",', '                  "dcPerfil": 3, "perfil": "OPERADOR", "origen": "MIGRADO" } ] }']));
+  add(paso(3, 'Habilita en su aplicación solo las opciones de los perfiles recibidos. Si la lista viene **vacía**, la persona no tiene acceso: está dada de baja, no existe o no tiene permisos en esa aplicación.'));
+  add(tabla(['Encabezado X-Cache', 'Qué significa'], [
+    ['HIT', 'La respuesta salió de la memoria rápida (Redis). Es lo normal.'],
+    ['MISS', 'Primera consulta de esa persona o sus permisos acaban de cambiar: se leyó la base de datos y se guardó en memoria.'],
+    ['DEGRADADO', 'La memoria rápida no responde; se respondió igual desde la base de datos. Los permisos son correctos; solo tarda un poco más.'],
+  ], [2400, ANCHO - 2400], { colMono: 0 }));
+  add(espacio());
+  add(aviso('info', ['Cuando TI cambia los permisos de una persona en el portal (asignar o quitar un perfil, una excepción o una baja), **la siguiente consulta ya trae el cambio**: no hay que esperar.', 'La aplicación no necesita guardar los permisos por su cuenta; puede consultar cada vez que la persona ingresa.']));
+  add(rotulo('Errores frecuentes', C.rojo));
+  add(tabla(['Respuesta', 'Qué significa', 'Qué hacer'], [
+    ['401 · ERR-09', 'El código o la clave de la aplicación no son válidos, o la aplicación está desactivada', 'Revise los encabezados X-Aplicacion y X-Clave-Aplicacion. Si TI acaba de cambiar la clave, espere 1 minuto'],
+    ['400 · ERR-03', 'El parámetro sistema no es un número', 'Envíe solo el código numérico de la aplicación'],
+  ], [1700, 4000, ANCHO - 5700], { colMono: 0, size: 17, lineaTop: C.rojo, cabFill: C.rojoTinte, junta: true }));
+  add(espacio(200));
+
+  // 5 ─────────────────────────────────────────────
+  add(h1('5', 'Mensajes de error', { intro: 'Catálogo completo de los mensajes que puede mostrar el portal, en orden de código.' }));
   add(tabla(['Código', 'Qué significa', 'Qué hacer'], Object.entries(ERR).map(([c, [a, b]]) => [c, a, b]), [1100, 4500, ANCHO - 5600],
     { colMono: 0, size: 18, lineaTop: C.rojo, cabFill: C.rojoTinte }));
   add(espacio());
