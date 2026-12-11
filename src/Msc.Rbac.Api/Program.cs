@@ -18,6 +18,7 @@ using Microsoft.AspNetCore.HttpOverrides;
 using Msc.Rbac.Infrastructure.Correo;
 using Msc.Rbac.Infrastructure.Enlaces;
 using Msc.Rbac.Infrastructure.Colaboradores;
+using Msc.Rbac.Infrastructure.Excepciones;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -43,6 +44,7 @@ builder.Services.AddSingleton<ServicioIngreso>();
 builder.Services.AddSingleton<RepositorioSolicitudes>();
 builder.Services.AddSingleton<RepositorioPerfiles>();
 builder.Services.AddSingleton<RepositorioColaboradores>();
+builder.Services.AddSingleton<RepositorioExcepciones>();
 builder.Services.AddSingleton(new OpcionesCorreo(                                
     builder.Configuration["Correo:Servidor"] ?? "localhost",
     builder.Configuration.GetValue("Correo:Puerto", 1025),

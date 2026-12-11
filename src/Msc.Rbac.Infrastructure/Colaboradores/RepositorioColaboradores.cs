@@ -12,7 +12,7 @@ public sealed record ColaboradorResumen(
 public sealed record PerfilDeColaborador(int IdPerfil, string Nombre, int Version);
 
 /// <summary>Un permiso que el colaborador tiene hoy, y de dónde viene.</summary>
-public sealed record PermisoEfectivo(string Sistema, string Perfil, string Origen, string Detalle, DateTime? Vence);
+public sealed record PermisoEfectivo(string Sistema, string Perfil, string Origen, string Detalle, DateOnly? Vence);
 
 /// <summary>El colaborador completo, con su marca para la concurrencia.</summary>
 public sealed record ColaboradorDetalle(
@@ -96,7 +96,20 @@ public sealed class RepositorioColaboradores(FabricaConexiones conexiones)
                             AND pvp.dc_sistema = pe.dc_sistema AND pvp.dc_perfil = pe.dc_perfil
                            JOIN rbac.perfil p ON p.id_perfil = a.id_perfil
                            WHERE c.dc_usuario = pe.dc_usuario AND a.fecha_fin IS NULL), N'Perfil')
-                       ELSE N'Excepción'
+                       ELSE ISNULL((
+                           SELECT TOP 1 CONCAT(N'Concesión · ticket ', e.ticket)
+                           FROM rbac.excepcion e
+                           JOIN rbac.colaborador c ON c.id_colaborador = e.id_colaborador
+                           WHERE c.dc_usuario = pe.dc_usuario AND e.dc_sistema = pe.dc_sistema
+                             AND e.dc_perfil = pe.dc_perfil AND e.tipo = 'C' AND e.estado = 'APROBADA'
+                           ORDER BY e.fecha_termino DESC), N'Excepción')
+                   END,
+                   CASE WHEN pe.origen = 'EXCEPCION' THEN (
+                       SELECT MAX(e.fecha_termino)
+                       FROM rbac.excepcion e
+                       JOIN rbac.colaborador c ON c.id_colaborador = e.id_colaborador
+                       WHERE c.dc_usuario = pe.dc_usuario AND e.dc_sistema = pe.dc_sistema
+                         AND e.dc_perfil = pe.dc_perfil AND e.tipo = 'C' AND e.estado = 'APROBADA')
                    END
             FROM rbac.permiso_efectivo pe
             JOIN dbo.tb_sistema s ON s.dc_sistema = pe.dc_sistema
@@ -131,11 +144,14 @@ public sealed class RepositorioColaboradores(FabricaConexiones conexiones)
         await lector.NextResultAsync(ct);
         var permisos = new List<PermisoEfectivo>();
         while (await lector.ReadAsync(ct))
-            permisos.Add(new PermisoEfectivo(lector.GetString(0), lector.GetString(1), lector.GetString(2),
-                lector.GetString(3), null));
-
+            permisos.Add(new PermisoEfectivo(
+                lector.GetString(0),
+                lector.GetString(1),
+                lector.GetString(2),
+                lector.GetString(3),
+                lector.IsDBNull(4) ? null : DateOnly.FromDateTime(lector.GetDateTime(4))));
         return new ColaboradorDetalle(dcUsuario, nombre, departamento, estado, tieneCuenta,
-            perfiles, permisos, [], marca);
+            perfiles, permisos, [], marca); 
     }
 
         // Asigna un perfil (en su versión actual) y recalcula los permisos, todo o nada.

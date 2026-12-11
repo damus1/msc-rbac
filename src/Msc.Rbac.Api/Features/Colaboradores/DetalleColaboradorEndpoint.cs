@@ -1,11 +1,11 @@
 using FastEndpoints;
 using Msc.Rbac.Infrastructure.Colaboradores;
 using ErrorResponse = Msc.Rbac.Api.Features.Acceso.ErrorResponse;
-
+using Msc.Rbac.Infrastructure.Excepciones;
 namespace Msc.Rbac.Api.Features.Colaboradores;
 
 /// <summary>GET /api/colaboradores/{usuario}: perfiles, permisos efectivos y marca del colaborador (HU07).</summary>
-public sealed class DetalleColaboradorEndpoint(RepositorioColaboradores repositorio)
+public sealed class DetalleColaboradorEndpoint(RepositorioColaboradores repositorio, RepositorioExcepciones excepciones)
     : EndpointWithoutRequest<ColaboradorDetalle>
 {
     public override void Configure()
@@ -24,6 +24,7 @@ public sealed class DetalleColaboradorEndpoint(RepositorioColaboradores reposito
                 new ErrorResponse("ERR-01", "No encontramos ese colaborador."), statusCode: 404));
             return;
         }
-        await Send.OkAsync(colaborador, ct);
+        var suyas = await excepciones.ListarAsync("TODAS", colaborador.Usuario, ct);           // ← después
+        await Send.OkAsync(colaborador with { Excepciones = [.. suyas] }, ct);
     }
 }

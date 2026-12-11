@@ -97,7 +97,7 @@ public sealed class RepositorioSolicitudes(FabricaConexiones conexiones)
                 lector.GetString(1),
                 lector.GetString(2),
                 lector.IsDBNull(3) ? null : lector.GetString(3),
-                lector.GetDateTime(4),
+                DateTime.SpecifyKind(lector.GetDateTime(4), DateTimeKind.Utc),
                 lector.GetString(5)));
         }
         return lista;
