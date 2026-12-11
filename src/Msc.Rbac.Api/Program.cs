@@ -21,6 +21,7 @@ using Msc.Rbac.Infrastructure.Colaboradores;
 using Msc.Rbac.Infrastructure.Excepciones;
 using Msc.Rbac.Infrastructure.Permisos;
 using Msc.Rbac.Api.Features.Aplicaciones;
+using Msc.Rbac.Infrastructure.Bitacora;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -47,6 +48,7 @@ builder.Services.AddSingleton<RepositorioSolicitudes>();
 builder.Services.AddSingleton<RepositorioPerfiles>();
 builder.Services.AddSingleton<RepositorioColaboradores>();
 builder.Services.AddSingleton<RepositorioExcepciones>();
+builder.Services.AddSingleton<RepositorioBitacora>(); // consulta de la bitácora (T-24)
 builder.Services.AddSingleton(new OpcionesCorreo(                                
     builder.Configuration["Correo:Servidor"] ?? "localhost",
     builder.Configuration.GetValue("Correo:Puerto", 1025),
@@ -177,3 +179,6 @@ app.Use(async (contexto, siguiente) =>
 app.UseFastEndpoints();
 
 app.Run();
+
+// Permite que las pruebas armen la API (tests/Msc.Rbac.Api.Tests, T-24).
+public partial class Program;

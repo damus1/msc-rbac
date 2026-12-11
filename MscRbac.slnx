@@ -7,5 +7,6 @@
   <Folder Name="/tests/">
     <Project Path="tests/Msc.Rbac.Domain.Tests/Msc.Rbac.Domain.Tests.csproj" />
     <Project Path="tests/Msc.Rbac.Infrastructure.Tests/Msc.Rbac.Infrastructure.Tests.csproj" />
+    <Project Path="tests/Msc.Rbac.Api.Tests/Msc.Rbac.Api.Tests.csproj" />
   </Folder>
 </Solution>
