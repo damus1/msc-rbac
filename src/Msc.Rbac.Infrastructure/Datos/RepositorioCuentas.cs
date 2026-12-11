@@ -18,6 +18,7 @@ public interface IRepositorioCuentas
     Task<CuentaAcceso?> BuscarPorUsuarioAsync(string usuario, CancellationToken ct);
     Task RegistrarFalloAsync(int idCuenta, CancellationToken ct);
     Task ReiniciarIntentosAsync(int idCuenta, CancellationToken ct);
+    Task CambiarContrasenaAsync(int idCuenta, string hashContrasena, string usuario, CancellationToken ct);
 }
 
 ///<sumary> Lee y actualiza cuentas en rbac.cuenta</sumary>
@@ -85,6 +86,31 @@ public sealed class RepositorioCuentas(FabricaConexiones conexiones) : IReposito
         await cn.OpenAsync(ct);
         await using var cmd = new SqlCommand(sql, cn);
         cmd.Parameters.AddWithValue("@id", idCuenta);
+        await cmd.ExecuteNonQueryAsync(ct);
+    }
+        // Guarda el hash nuevo, cambia el sello de seguridad y registra el evento.
+    public async Task CambiarContrasenaAsync(int idCuenta, string hashContrasena, string usuario, CancellationToken ct)
+    {
+        const string sql = """
+            SET XACT_ABORT ON;
+            BEGIN TRAN;
+            UPDATE rbac.cuenta
+            SET hash_contrasena = @hash, sello_seguridad = CONVERT(varchar(100), NEWID())
+            WHERE id_cuenta = @cuenta;
+
+            INSERT rbac.evento_auditoria (id_operacion, tipo_evento, id_operador, id_colaborador, justificacion, detalle)
+            SELECT NEWID(), 'CONTRASENA_CAMBIADA', @usuario, c.id_colaborador,
+                   N'Cambio de contraseña con sesión iniciada', CONCAT(N'{"idCuenta":', @cuenta, N'}')
+            FROM rbac.cuenta c WHERE c.id_cuenta = @cuenta;
+            COMMIT;
+            """;
+
+        await using var cn = conexiones.Crear();
+        await cn.OpenAsync(ct);
+        await using var cmd = new SqlCommand(sql, cn);
+        cmd.Parameters.AddWithValue("@cuenta", idCuenta);
+        cmd.Parameters.AddWithValue("@hash", hashContrasena);
+        cmd.Parameters.AddWithValue("@usuario", usuario);
         await cmd.ExecuteNonQueryAsync(ct);
     }
 }

@@ -27,4 +27,10 @@ public sealed class RepositorioCuentasFalso : IRepositorioCuentas
         Cuentas[c.Usuario] = c with { IntentosFallidos = 0, BloqueadaHasta = null };
         return Task.CompletedTask;
     }
+        public Task CambiarContrasenaAsync(int idCuenta, string hashContrasena, string usuario, CancellationToken ct)
+    {
+        var c = Cuentas.Values.First(x => x.IdCuenta == idCuenta);
+        Cuentas[c.Usuario] = c with { HashContrasena = hashContrasena };
+        return Task.CompletedTask;
+    }
 }
