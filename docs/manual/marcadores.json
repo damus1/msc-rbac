@@ -69,5 +69,310 @@
       "ancho": 106,
       "alto": 45
     }
+  ],
+  "05a-colaboradores-lista.png": [
+    {
+      "etiqueta": "1",
+      "x": 12,
+      "y": 122,
+      "ancho": 216,
+      "alto": 44
+    },
+    {
+      "etiqueta": "2",
+      "x": 299,
+      "y": 159,
+      "ancho": 921,
+      "alto": 71
+    },
+    {
+      "etiqueta": "3",
+      "x": 1113,
+      "y": 280,
+      "ancho": 56,
+      "alto": 45
+    }
+  ],
+  "05b-colaborador-detalle.png": [
+    {
+      "etiqueta": "4",
+      "x": 40,
+      "y": 165,
+      "ancho": 918,
+      "alto": 63
+    },
+    {
+      "etiqueta": "A",
+      "x": 869,
+      "y": 174,
+      "ancho": 77,
+      "alto": 45
+    },
+    {
+      "etiqueta": "5",
+      "x": 40,
+      "y": 260,
+      "ancho": 823,
+      "alto": 45
+    },
+    {
+      "etiqueta": "6",
+      "x": 875,
+      "y": 261,
+      "ancho": 84,
+      "alto": 44
+    },
+    {
+      "etiqueta": "7",
+      "x": 40,
+      "y": 354,
+      "ancho": 918,
+      "alto": 84
+    }
+  ],
+  "05c-baja.png": [
+    {
+      "etiqueta": "2",
+      "x": 0,
+      "y": 125,
+      "ancho": 180,
+      "alto": 44
+    }
+  ],
+  "07-perfiles.png": [
+    {
+      "etiqueta": "1",
+      "x": 12,
+      "y": 214,
+      "ancho": 216,
+      "alto": 44
+    },
+    {
+      "etiqueta": "2",
+      "x": 1062,
+      "y": 406,
+      "ancho": 74,
+      "alto": 45
+    },
+    {
+      "etiqueta": "3",
+      "x": 302,
+      "y": 597,
+      "ancho": 918,
+      "alto": 137
+    },
+    {
+      "etiqueta": "4",
+      "x": 565,
+      "y": 785,
+      "ancho": 13,
+      "alto": 44
+    },
+    {
+      "etiqueta": "4",
+      "x": 304,
+      "y": 829,
+      "ancho": 914,
+      "alto": 843
+    },
+    {
+      "etiqueta": "5",
+      "x": 302,
+      "y": 1708,
+      "ancho": 721,
+      "alto": 46
+    },
+    {
+      "etiqueta": "6",
+      "x": 1036,
+      "y": 1710,
+      "ancho": 185,
+      "alto": 44
+    }
+  ],
+  "09a-mis-permisos.png": [
+    {
+      "etiqueta": "1",
+      "x": 12,
+      "y": 76,
+      "ancho": 216,
+      "alto": 44
+    },
+    {
+      "etiqueta": "2",
+      "x": 278,
+      "y": 138,
+      "ancho": 963,
+      "alto": 126
+    }
+  ],
+  "09b-cambiar-contrasena.png": [
+    {
+      "etiqueta": "1",
+      "x": 21,
+      "y": 83,
+      "ancho": 420,
+      "alto": 46
+    },
+    {
+      "etiqueta": "2",
+      "x": 21,
+      "y": 168,
+      "ancho": 420,
+      "alto": 46
+    },
+    {
+      "etiqueta": "2",
+      "x": 21,
+      "y": 253,
+      "ancho": 420,
+      "alto": 46
+    },
+    {
+      "etiqueta": "3",
+      "x": 21,
+      "y": 347,
+      "ancho": 420,
+      "alto": 44
+    }
+  ],
+  "06-comparar.png": [
+    {
+      "etiqueta": "1",
+      "x": 12,
+      "y": 168,
+      "ancho": 216,
+      "alto": 44
+    },
+    {
+      "etiqueta": "2",
+      "x": 299,
+      "y": 184,
+      "ancho": 399,
+      "alto": 45
+    },
+    {
+      "etiqueta": "2",
+      "x": 710,
+      "y": 184,
+      "ancho": 399,
+      "alto": 45
+    },
+    {
+      "etiqueta": "3",
+      "x": 1121,
+      "y": 185,
+      "ancho": 99,
+      "alto": 44
+    },
+    {
+      "etiqueta": "4",
+      "x": 299,
+      "y": 366,
+      "ancho": 921,
+      "alto": 44
+    },
+    {
+      "etiqueta": "5",
+      "x": 299,
+      "y": 564,
+      "ancho": 559,
+      "alto": 46
+    },
+    {
+      "etiqueta": "5",
+      "x": 871,
+      "y": 564,
+      "ancho": 207,
+      "alto": 46
+    },
+    {
+      "etiqueta": "6",
+      "x": 1090,
+      "y": 566,
+      "ancho": 131,
+      "alto": 44
+    }
+  ],
+  "08a-excepcion-pedir.png": [
+    {
+      "etiqueta": "1",
+      "x": 12,
+      "y": 260,
+      "ancho": 216,
+      "alto": 44
+    },
+    {
+      "etiqueta": "2",
+      "x": 299,
+      "y": 221,
+      "ancho": 298,
+      "alto": 45
+    },
+    {
+      "etiqueta": "2",
+      "x": 611,
+      "y": 221,
+      "ancho": 298,
+      "alto": 45
+    },
+    {
+      "etiqueta": "2",
+      "x": 923,
+      "y": 221,
+      "ancho": 298,
+      "alto": 45
+    },
+    {
+      "etiqueta": "3",
+      "x": 299,
+      "y": 306,
+      "ancho": 298,
+      "alto": 45
+    },
+    {
+      "etiqueta": "3",
+      "x": 611,
+      "y": 305,
+      "ancho": 298,
+      "alto": 46
+    },
+    {
+      "etiqueta": "4",
+      "x": 923,
+      "y": 305,
+      "ancho": 298,
+      "alto": 46
+    },
+    {
+      "etiqueta": "4",
+      "x": 299,
+      "y": 390,
+      "ancho": 921,
+      "alto": 46
+    },
+    {
+      "etiqueta": "5",
+      "x": 299,
+      "y": 475,
+      "ancho": 921,
+      "alto": 44
+    },
+    {
+      "etiqueta": "6",
+      "x": 299,
+      "y": 603,
+      "ancho": 188,
+      "alto": 44
+    }
+  ],
+  "08b-excepcion-lista.png": [
+    {
+      "etiqueta": "1",
+      "x": 736,
+      "y": 46,
+      "ancho": 206,
+      "alto": 45
+    }
   ]
 }
