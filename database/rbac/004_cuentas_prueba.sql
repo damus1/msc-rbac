@@ -1,6 +1,9 @@
 /* Cuentas de prueba para el ambiente de desarrollo (T-10).
-   Contraseña de todas: Puerto.Seguro.2026 (la misma del portal simulado).
-   Solo se guarda el hash, nunca la contraseña (RI-09). */
+   Todas tienen la contraseña de desarrollo del portal simulado (web/src/api/simulado.ts).
+   Solo se guarda el hash, nunca la contraseña (RI-09).
+   En los servidores de evaluación esa contraseña NO se usa: se reemplaza con
+   deploy/linux/clave-cuentas-prueba.sh + deploy/windows/5-clave-cuentas-prueba.ps1,
+   y la nueva queda solo en /etc/msc-rbac/secretos.env (CLAVE_CUENTAS_PRUEBA). */
 INSERT rbac.cuenta (id_colaborador, nombre_usuario, hash_contrasena, rol, estado)
 SELECT c.id_colaborador, v.usuario, v.hash, v.rol, 'ACTIVA'
 FROM (VALUES

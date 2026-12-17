@@ -13,6 +13,9 @@ call npm install --no-fund --no-audit || goto fallo
 echo.
 echo [2/2] Tomando capturas...
 if not "%~1"=="" set PORTAL_URL=%~1
+if defined PORTAL_URL if not defined BUZON_AUTH set /p BUZON_AUTH=Usuario y clave del buzon Mailpit (usuario:clave): 
+rem La contrasena de las cuentas de prueba de los servidores no esta en el repositorio.
+if defined PORTAL_URL if not defined PRUEBAS_CLAVE set /p PRUEBAS_CLAVE=Contrasena de las cuentas de prueba del servidor (CLAVE_CUENTAS_PRUEBA en el Linux): 
 call npx playwright test --config playwright.capturas.config.ts || goto fallo
 echo.
 echo LISTO: capturas en docs\manual (y sus marcadores en docs\manual\marcadores.json)

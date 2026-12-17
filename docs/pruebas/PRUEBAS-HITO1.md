@@ -16,7 +16,8 @@ caso de seguridad fallido. Un caso fallido se registra como incidencia en el tab
 
 Datos de prueba: `rsalas` y `ctorres` (Administrador TI), `lrojas`, `mgarcia`, `jperez` (Colaborador),
 `nuevo01` (solo en AD, sin cuenta), `noexiste` (en ninguna parte). En modo simulado la contraseña de
-prueba es `Puerto.Seguro.2026` y `nuevo01` reemplaza a `lrojas` como persona sin cuenta.
+prueba es la de desarrollo (`web/src/api/simulado.ts`); en los servidores es otra, que está solo en
+`/etc/msc-rbac/secretos.env` (`CLAVE_CUENTAS_PRUEBA`) y las pruebas automáticas la piden como `PRUEBAS_CLAVE`. En modo simulado, además, `nuevo01` reemplaza a `lrojas` como persona sin cuenta.
 
 **Estado:** ✅ aprobado · 🟡 aprobado en modo simulado, falta repetirlo con la API real · ⏳ pendiente (necesita la API o el proceso de AD) · ❌ fallido
 

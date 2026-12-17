@@ -146,6 +146,19 @@ Las aplicaciones satélite consultan permisos con su código y una clave (CP-42)
 2. Copiar la línea que imprime (`.\4-clave-aplicacion.ps1 -Sistema 10 -Hash ...`) y pegarla en la Windows 1, en
    PowerShell como administrador. Debe decir `LISTO`.
 
+### 4.7 Contraseña de las cuentas de prueba (repositorio público)
+
+`database/rbac/004_cuentas_prueba.sql` crea `rsalas`, `ctorres`, `lrojas`, `mgarcia` y `jperez` con la contraseña de
+desarrollo del portal simulado. Como el repositorio es público, en los servidores se reemplaza por una que no está en
+el repositorio:
+
+1. En el Linux: `bash /opt/msc-rbac/deploy/linux/clave-cuentas-prueba.sh` (la genera y la guarda en
+   `/etc/msc-rbac/secretos.env` como `CLAVE_CUENTAS_PRUEBA`; imprime solo su hash).
+2. En la Windows 1, PowerShell como administrador, pegar la línea que imprime
+   (`.\5-clave-cuentas-prueba.ps1 -Hash ...`). Debe decir `LISTO: contraseña cambiada en 5 cuentas de prueba.`
+3. Entregar la contraseña al profesor y al equipo por un canal aparte (`grep CLAVE_CUENTAS_PRUEBA /etc/msc-rbac/secretos.env`).
+   Las pruebas automáticas contra los servidores la piden como `PRUEBAS_CLAVE`.
+
 ### 4.5 Comprobar
 
 | Qué | Dónde |
