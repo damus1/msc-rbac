@@ -230,7 +230,8 @@ function cuerpo() {
   ]], [ANCHO / 2, ANCHO / 2], { lineaTop: C.blue }));
   add(espacio(160));
   add(paso(1, 'Abra la ficha de la persona (procedimiento 3.2, pasos 1 a 3).'));
-  add(paso(2, 'Al final de la ficha, en **Dar de baja**, presione **Dar de baja a …**.'));
+  add(paso(2, 'Al final de la ficha, en **Dar de baja**, presione **Dar de baja a …**.', { keepNext: true }));
+  fig('u-baja', 'Sección Dar de baja, al final de la ficha del colaborador.', { px: 520 });
   add(paso(3, 'Escriba el **Motivo de la baja** (obligatorio).'));
   add(paso(4, 'Presione **Confirmar baja**. Con **Cancelar** se vuelve atrás sin cambios.', { keepNext: true }));
   fig('u-confirmar-baja', 'Confirmar la baja, al final de la ficha del colaborador.', { px: 570 });
@@ -274,7 +275,7 @@ function cuerpo() {
 
   proc('3.7', 'Aprobar o rechazar una excepción', { rol: ['Administrador TI'], objetivo: 'Revisar una excepción pendiente y decidir si rige.', requisitos: 'Ser un administrador **distinto** del que la pidió.' });
   add(paso(1, 'Menú **Excepciones**. En **Solicitudes de excepción**, deje **Mostrar** en **Pendientes de aprobar**.', { keepNext: true }));
-  fig('u-excepcion-lista', 'Solicitudes de excepción, vistas por quien la pidió.', { px: 520 });
+  fig('u-excepcion-lista', 'Solicitudes de excepción, con el filtro Mostrar en Pendientes de aprobar.', { px: 520 });
   add(paso(2, 'Revise el motivo, el ticket y el respaldo adjunto.'));
   add(paso(3, 'Presione **Aprobar**, o **Rechazar…** indicando el motivo.', { keepNext: true }));
   fig('u-aprobar-excepcion', 'La misma excepción vista por un segundo administrador (ctorres): puede aprobarla o rechazarla.', { px: 570 });
