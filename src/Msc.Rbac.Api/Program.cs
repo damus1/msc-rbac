@@ -23,13 +23,27 @@ using Msc.Rbac.Infrastructure.Permisos;
 using Msc.Rbac.Api.Features.Aplicaciones;
 using Msc.Rbac.Infrastructure.Bitacora;
 
-var builder = WebApplication.CreateBuilder(args);
+// "--solo-migrar": crea o actualiza la base (scripts de database/) y termina, sin levantar la API.
+// Lo usa deploy/windows/3-desplegar-api.ps1 con la cuenta de administración de SQL Server, para que la API en IIS
+// funcione con un usuario de permisos mínimos y nunca reciba la contraseña de sa (RI-06, CP-38).
+var soloMigrar = args.Contains("--solo-migrar");
+var builder = WebApplication.CreateBuilder(args.Where(a => a != "--solo-migrar").ToArray());
 
 // Cadenas de conexión: la contraseña NO está en el repositorio (SEC-04).
 // En desarrollo se define con: dotnet user-secrets set "ConnectionStrings:Sql" "..."
 var cadenaSql = builder.Configuration.GetConnectionString("Sql")
     ?? throw new InvalidOperationException("Falta ConnectionStrings:Sql (ver docs/DESARROLLO.md).");
 var cadenaRedis = builder.Configuration.GetConnectionString("Redis") ?? "localhost:6379";
+
+if (soloMigrar)
+{
+    using var registro = LoggerFactory.Create(l => l.AddConsole());
+    await new InicializadorBaseDatos(
+        cadenaSql,
+        Path.Combine(AppContext.BaseDirectory, "database"),
+        registro.CreateLogger<InicializadorBaseDatos>()).EjecutarAsync();
+    return;
+}
 
 var redis = ConnectionMultiplexer.Connect($"{cadenaRedis},abortConnect=false");
 builder.Services.AddSingleton<IConnectionMultiplexer>(redis);

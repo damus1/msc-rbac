@@ -58,7 +58,7 @@ Ninguna contraseña está en el repositorio (SEC-04, CP-48). Hay **dos opciones*
   La clave de SQL Server debe tener al menos 8 caracteres con mayúsculas, minúsculas, números y un símbolo.
 
 En los dos casos:
-- **Las contraseñas no viajan por la red.** La primera vez que un script de Windows las necesita (paso 4.3 en la
+- **Las contraseñas no viajan por la red.** Son las de `sa`, del usuario de la API (`SQL_APP_PASSWORD`) y de Redis. La primera vez que un script de Windows las necesita (paso 4.3 en la
   Windows 1, paso 4.4 en la Windows 2) pide pegar una línea. Esa línea se obtiene en el Linux, como `root`:
 
   ```bash
@@ -135,7 +135,25 @@ powershell -ExecutionPolicy Bypass -File .\3-desplegar-api.ps1 -Instancia api2  
 
 El script descarga la última versión del código, compila la API, crea el grupo de aplicaciones `msc-rbac` y el
 sitio `msc-rbac-api` en el puerto 80, configura las variables de entorno y prueba `http://localhost/api/salud`.
-En la Windows 1, la primera vez crea la base `SecurityNetDemo` con los datos de prueba.
+
+En la Windows 1 (paso 3 del script) además:
+- crea o actualiza la base `SecurityNetDemo` con los scripts de `database/` y los datos de prueba, ejecutando la API
+  en modo `--solo-migrar` con la cuenta `sa`;
+- crea o actualiza el usuario **`msc_rbac_app`** con permisos mínimos (RI-06, CP-38), con
+  `deploy/windows/usuario-sql-app.sql`: lee, escribe y ejecuta procedimientos solo en `SecurityNetDemo`; no puede
+  cambiar tablas, modificar la bitácora ni administrar el servidor.
+
+Las dos API en IIS se conectan con `msc_rbac_app`. La contraseña de `sa` se usa solo durante el despliegue y no queda
+en la configuración de IIS. Por eso **se despliega primero la Windows 1**.
+
+Comprobación de los permisos, en la Windows 1:
+
+```powershell
+cd C:\msc-rbac\codigo\tests\carga
+.\ejecutar-sql.ps1 ..\..\database\pruebas\permisos_usuario_app.sql
+```
+
+Debe terminar con `OK: msc_rbac_app tiene solo los permisos que la API necesita.`
 
 ### 4.6 Clave de la aplicación de prueba (consulta de permisos, T-22)
 
@@ -209,12 +227,11 @@ Los mismos scripts sirven en servidores propios: un Linux Debian 12 o Ubuntu 24.
 | IIS muestra "HTTP Error 500.30" | La API no pudo arrancar (SQL o Redis) | Visor de eventos; comprobar que SQL Server y Redis respondan |
 | El script de Windows dice "La configuración no es válida" | La línea se pegó incompleta | En el Linux, `bash /opt/msc-rbac/deploy/linux/configuracion-windows.sh` y volver a copiar la línea completa |
 | `configuracion-windows.sh` dice que falta `secretos.env` | El Linux no está configurado | Ejecutar primero `deploy/linux/instalar.sh` |
+| La API responde 500 y el Visor de eventos dice "Login failed for user 'msc_rbac_app'" | Se desplegó la Windows 2 antes que la 1, o cambió `SQL_APP_PASSWORD` | Desplegar de nuevo la Windows 1 (`-Instancia api1`) y después la 2 |
 | Error al descargar SQL Server Express | Cambió el enlace de Microsoft | Descargar "SQL Server Express 2025" a mano y dejar el instalador (`SQLEXPR_x64_ESN.exe` en Windows en español) en `C:\msc-rbac\sql` |
 
 ## 9. Pendientes conocidos
 
-- La API usa el usuario `sa` de SQL Server. El diseño (RI-06, CP-38) pide un usuario propio de la aplicación con
-  permisos mínimos; se agregará junto con los scripts de la base.
 - El envío de correos queda configurado: `Correo__Servidor` y `Correo__Puerto` apuntan a Mailpit en el Linux, y
   `Portal__Url` (parámetro `-Portal`, por defecto `https://lcs-v2.alumnos.itlopez.com`) es la dirección con la que la
   API arma los enlaces de activación y recuperación. Lo usará la API desde la T-12 (HU17).
