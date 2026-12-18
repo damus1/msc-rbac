@@ -194,7 +194,28 @@ Cuando TI cambia los permisos en el portal, la siguiente consulta ya trae el cam
 | `401` ERR-09 | Revisar código y clave de la aplicación; si TI acaba de cambiar la clave, esperar 1 minuto. |
 | `400` ERR-03 | `sistema` debe ser un número. |
 
-## 9. Mensajes de error
+## 9. Cuando algo falla
+
+### 9.1 Qué ve cada rol cuando algo falla
+
+Cada pantalla muestra su propio recuadro rojo cuando no puede cargar su información: dice **qué** no se pudo cargar
+(por ejemplo, "No se pudo cargar sus permisos"), **por qué**, **qué hacer** y, cuando lo hay, el **código para TI**.
+La pantalla nunca queda en "Cargando…" ni muestra una lista vacía como si no hubiera datos.
+
+| Qué pasó | Colaborador | Administrador TI | Botón en el recuadro |
+|---|---|---|---|
+| No hay conexión con el servidor | En **Mis permisos**: "No se pudo cargar sus permisos. No hay conexión con el servidor." | En la pantalla que estaba usando (Solicitudes, Colaboradores, Perfiles, Comparar y clonar, Excepciones), con el mismo texto | **Reintentar** |
+| Su sesión terminó (venció o la cuenta fue dada de baja) | Vuelve a la pantalla de ingreso con el aviso "Su sesión terminó. Ingrese nuevamente para continuar." | Igual que el Colaborador; lo que no alcanzó a guardar debe repetirlo | **Ingresar de nuevo** |
+| La cuenta no tiene el permiso | No ve las pantallas de administración en el menú | Si su rol cambió mientras trabajaba: "Su cuenta no tiene permiso para ver esta información." | Ninguno: pida el acceso a TI con un ticket |
+| Lo que abrió ya no existe | — | Al abrir la ficha de un colaborador o un perfil que otro administrador cambió: "Lo que busca ya no existe o fue cambiado por otra persona." | **Reintentar** o volver a la lista |
+| El servidor tuvo un problema | "El servidor tuvo un problema al responder." y el código para TI | Lo mismo, en la pantalla que falló | **Reintentar**; si se repite, avise a TI con la hora y el código |
+
+- Si falla una acción (aprobar, guardar, dar de baja), la pantalla no se borra: el mensaje aparece arriba con su código
+  ERR-xx, y la tabla de la sección 9.2 dice qué hacer.
+- Si falla el servidor de caché (Redis), el portal y las aplicaciones siguen respondiendo con los permisos de la base de
+  datos; nadie ve un error, solo una respuesta algo más lenta.
+
+### 9.2 Catálogo de mensajes de error
 
 | Código | Qué significa | Qué hacer |
 |---|---|---|

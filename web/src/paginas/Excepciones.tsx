@@ -2,6 +2,7 @@ import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { api, ColaboradorResumen, EstadoExcepcion, Excepcion, PermisoLegado, Sesion, TipoExcepcion } from '../api';
 import { Aviso } from '../componentes/Aviso';
 import { avisoDeError, avisoOk, EstadoAviso } from '../componentes/avisos';
+import { ErrorDeCarga } from '../componentes/ErrorDeCarga';
 import { enDias, fecha, tamano } from '../componentes/formato';
 
 // Pantalla 9 · Excepciones (HU09, HU10; T-19). Concesión (dar un permiso extra) o retiro (quitar uno del perfil),
@@ -26,12 +27,15 @@ export function Excepciones({ sesion }: { sesion: Sesion }) {
   const [rechazando, setRechazando] = useState<number | null>(null);
   const [motivoRechazo, setMotivoRechazo] = useState('');
 
+  const [errorCarga, setErrorCarga] = useState<unknown>(null);
+
   const cargar = useCallback(async () => {
+    setErrorCarga(null);
     try {
       setLista(await api.listarExcepciones(filtro));
     } catch (err) {
-      setLista([]);
-      setAviso(avisoDeError(err));
+      setLista(null);
+      setErrorCarga(err);
     }
   }, [filtro]);
 
@@ -79,7 +83,9 @@ export function Excepciones({ sesion }: { sesion: Sesion }) {
             </select>
           </label>
         </div>
-        {lista === null ? (
+        {errorCarga ? (
+          <ErrorDeCarga que="las excepciones" error={errorCarga} onReintentar={() => void cargar()} />
+        ) : lista === null ? (
           <p className="mut">Cargando…</p>
         ) : lista.length === 0 ? (
           <p className="mut">No hay excepciones en esta lista.</p>
@@ -188,15 +194,19 @@ function NuevaExcepcion({ onCreada }: { onCreada: (texto: string) => void }) {
   const [adjuntos, setAdjuntos] = useState<File[]>([]);
   const [aviso, setAviso] = useState<EstadoAviso | null>(null);
   const selectorArchivos = useRef<HTMLInputElement>(null);
+  const [errorCarga, setErrorCarga] = useState<unknown>(null);
 
-  useEffect(() => {
+  const cargarListas = useCallback(() => {
+    setErrorCarga(null);
     Promise.all([api.listarColaboradores(''), api.catalogoPermisos()])
       .then(([p, c]) => {
         setPersonas(p.filter((x) => x.estado === 'ACTIVO'));
         setCatalogo(c);
       })
-      .catch((err) => setAviso(avisoDeError(err)));
+      .catch(setErrorCarga);
   }, []);
+
+  useEffect(cargarListas, [cargarListas]);
 
   const termina = plazo === 'PERSONALIZADO' ? fechaPropia : enDias(Number(plazo));
 
@@ -248,108 +258,116 @@ function NuevaExcepcion({ onCreada }: { onCreada: (texto: string) => void }) {
   return (
     <section className="tarjeta">
       <h2>Pedir una excepción</h2>
-      <form className="rejilla-formulario" onSubmit={enviar} noValidate>
-        <label>
-          Colaborador
-          <select value={usuario} onChange={(e) => setUsuario(e.target.value)}>
-            <option value="">Elija…</option>
-            {personas.map((p) => (
-              <option key={p.usuario} value={p.usuario}>
-                {p.nombre} ({p.usuario})
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Tipo
-          <select value={tipo} onChange={(e) => setTipo(e.target.value as TipoExcepcion)}>
-            <option value="CONCESION">Concesión: dar un permiso extra</option>
-            <option value="RETIRO">Retiro: quitar un permiso del perfil</option>
-          </select>
-        </label>
-        <label>
-          Permiso
-          <select value={permiso} onChange={(e) => setPermiso(e.target.value)}>
-            <option value="">Elija…</option>
-            {catalogo.map((c) => (
-              <option key={`${c.idSistema}:${c.idPerfilLegado}`} value={`${c.idSistema}:${c.idPerfilLegado}`}>
-                {c.sistema} / {c.perfilLegado}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Plazo
-          <select value={plazo} onChange={(e) => setPlazo(e.target.value)}>
-            {PLAZOS.map((p) => (
-              <option key={p.dias} value={p.dias}>
-                {p.texto}
-              </option>
-            ))}
-            <option value="PERSONALIZADO">Personalizado (elegir fecha)</option>
-          </select>
-        </label>
-        <label>
-          Fecha de término
-          {plazo === 'PERSONALIZADO' ? (
-            <input
-              type="date"
-              min={enDias(1)}
-              max={enDias(180)}
-              value={fechaPropia}
-              onChange={(e) => setFechaPropia(e.target.value)}
-            />
-          ) : (
-            <input value={fecha(termina)} readOnly aria-readonly="true" className="solo-lectura" />
-          )}
-        </label>
-        <label>
-          Ticket
-          <input value={ticket} onChange={(e) => setTicket(e.target.value)} placeholder="Ej.: TI-1234" />
-        </label>
-        <label className="ancho">
-          Motivo
-          <input
-            value={motivo}
-            onChange={(e) => setMotivo(e.target.value)}
-            placeholder="Ej.: reemplazo en facturación durante vacaciones"
-          />
-        </label>
-        <div className="ancho">
+      {errorCarga ? (
+        <ErrorDeCarga
+          que="los colaboradores y permisos del formulario"
+          error={errorCarga}
+          onReintentar={cargarListas}
+        />
+      ) : (
+        <form className="rejilla-formulario" onSubmit={enviar} noValidate>
           <label>
-            Respaldo (correo de Outlook .msg, PDF, Word o imagen; hasta {MAX_ARCHIVOS} archivos de 5 MB)
+            Colaborador
+            <select value={usuario} onChange={(e) => setUsuario(e.target.value)}>
+              <option value="">Elija…</option>
+              {personas.map((p) => (
+                <option key={p.usuario} value={p.usuario}>
+                  {p.nombre} ({p.usuario})
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Tipo
+            <select value={tipo} onChange={(e) => setTipo(e.target.value as TipoExcepcion)}>
+              <option value="CONCESION">Concesión: dar un permiso extra</option>
+              <option value="RETIRO">Retiro: quitar un permiso del perfil</option>
+            </select>
+          </label>
+          <label>
+            Permiso
+            <select value={permiso} onChange={(e) => setPermiso(e.target.value)}>
+              <option value="">Elija…</option>
+              {catalogo.map((c) => (
+                <option key={`${c.idSistema}:${c.idPerfilLegado}`} value={`${c.idSistema}:${c.idPerfilLegado}`}>
+                  {c.sistema} / {c.perfilLegado}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Plazo
+            <select value={plazo} onChange={(e) => setPlazo(e.target.value)}>
+              {PLAZOS.map((p) => (
+                <option key={p.dias} value={p.dias}>
+                  {p.texto}
+                </option>
+              ))}
+              <option value="PERSONALIZADO">Personalizado (elegir fecha)</option>
+            </select>
+          </label>
+          <label>
+            Fecha de término
+            {plazo === 'PERSONALIZADO' ? (
+              <input
+                type="date"
+                min={enDias(1)}
+                max={enDias(180)}
+                value={fechaPropia}
+                onChange={(e) => setFechaPropia(e.target.value)}
+              />
+            ) : (
+              <input value={fecha(termina)} readOnly aria-readonly="true" className="solo-lectura" />
+            )}
+          </label>
+          <label>
+            Ticket
+            <input value={ticket} onChange={(e) => setTicket(e.target.value)} placeholder="Ej.: TI-1234" />
+          </label>
+          <label className="ancho">
+            Motivo
             <input
-              ref={selectorArchivos}
-              type="file"
-              multiple
-              accept={EXTENSIONES.join(',')}
-              onChange={(e) => agregarArchivos(e.target.files)}
+              value={motivo}
+              onChange={(e) => setMotivo(e.target.value)}
+              placeholder="Ej.: reemplazo en facturación durante vacaciones"
             />
           </label>
-          {adjuntos.length > 0 && (
-            <ul className="lista-perfiles">
-              {adjuntos.map((a) => (
-                <li key={a.name}>
-                  <span>
-                    📎 {a.name} <span className="mut">({tamano(a.size)})</span>
-                  </span>
-                  <button
-                    type="button"
-                    className="btn sec"
-                    onClick={() => setAdjuntos(adjuntos.filter((x) => x !== a))}
-                  >
-                    Quitar
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-        <div className="ancho">
-          <Aviso aviso={aviso} />
-          <button className="btn">Enviar para aprobación</button>
-        </div>
-      </form>
+          <div className="ancho">
+            <label>
+              Respaldo (correo de Outlook .msg, PDF, Word o imagen; hasta {MAX_ARCHIVOS} archivos de 5 MB)
+              <input
+                ref={selectorArchivos}
+                type="file"
+                multiple
+                accept={EXTENSIONES.join(',')}
+                onChange={(e) => agregarArchivos(e.target.files)}
+              />
+            </label>
+            {adjuntos.length > 0 && (
+              <ul className="lista-perfiles">
+                {adjuntos.map((a) => (
+                  <li key={a.name}>
+                    <span>
+                      📎 {a.name} <span className="mut">({tamano(a.size)})</span>
+                    </span>
+                    <button
+                      type="button"
+                      className="btn sec"
+                      onClick={() => setAdjuntos(adjuntos.filter((x) => x !== a))}
+                    >
+                      Quitar
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+          <div className="ancho">
+            <Aviso aviso={aviso} />
+            <button className="btn">Enviar para aprobación</button>
+          </div>
+        </form>
+      )}
     </section>
   );
 }

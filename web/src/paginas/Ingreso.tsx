@@ -5,6 +5,8 @@ import { Mensaje } from '../componentes/Mensaje';
 import { textoDeError } from '../componentes/textoDeError';
 
 interface Props {
+  /** Mensaje al llegar, por ejemplo cuando la sesión terminó mientras se usaba el portal. */
+  avisoInicial?: string;
   onIngreso: (s: Sesion) => void;
   onSolicitar: () => void;
   onActivar: () => void;
@@ -13,10 +15,10 @@ interface Props {
 }
 
 // Pantalla 1 · Ingreso (HU13, RF-13). Mismo mensaje para usuario o contraseña incorrectos (no enumeración).
-export function Ingreso({ onIngreso, onSolicitar, onActivar, onOlvido, onReenviar }: Props) {
+export function Ingreso({ avisoInicial = '', onIngreso, onSolicitar, onActivar, onOlvido, onReenviar }: Props) {
   const [usuario, setUsuario] = useState('');
   const [contrasena, setContrasena] = useState('');
-  const [error, setError] = useState('');
+  const [error, setError] = useState(avisoInicial);
   const [cargando, setCargando] = useState(false);
 
   async function enviar(e: FormEvent) {

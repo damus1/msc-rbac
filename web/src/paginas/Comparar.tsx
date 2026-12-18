@@ -1,7 +1,8 @@
-import { FormEvent, useEffect, useState } from 'react';
+import { FormEvent, useCallback, useEffect, useState } from 'react';
 import { api, ColaboradorResumen, Comparacion, PermisoEfectivo } from '../api';
 import { Aviso } from '../componentes/Aviso';
 import { avisoDeError, avisoOk, EstadoAviso } from '../componentes/avisos';
+import { ErrorDeCarga } from '../componentes/ErrorDeCarga';
 
 // Pantalla 6 · Comparar y clonar (HU07, T-18). Compara los permisos de dos personas y copia los perfiles de la
 // referencia al destino. Nunca copia excepciones. Exige motivo y ticket (ERR-03); no permite la misma persona (ERR-07).
@@ -14,12 +15,17 @@ export function Comparar() {
   const [ticket, setTicket] = useState('');
   const [aviso, setAviso] = useState<EstadoAviso | null>(null);
 
-  useEffect(() => {
+  const [errorCarga, setErrorCarga] = useState<unknown>(null);
+
+  const cargarPersonas = useCallback(() => {
+    setErrorCarga(null);
     api
       .listarColaboradores('')
       .then((l) => setPersonas(l.filter((p) => p.estado === 'ACTIVO')))
-      .catch((err) => setAviso(avisoDeError(err)));
+      .catch(setErrorCarga);
   }, []);
+
+  useEffect(cargarPersonas, [cargarPersonas]);
 
   const mismaPersona = a !== '' && a === b;
 
@@ -62,7 +68,16 @@ export function Comparar() {
         </p>
       </header>
       <Aviso aviso={aviso} />
-      <section className="tarjeta">
+      {errorCarga && (
+        <section className="tarjeta">
+          <ErrorDeCarga
+            que="la lista de colaboradores para comparar"
+            error={errorCarga}
+            onReintentar={cargarPersonas}
+          />
+        </section>
+      )}
+      <section className="tarjeta" hidden={!!errorCarga}>
         <form className="fila" onSubmit={comparar}>
           <label className="crece">
             Referencia

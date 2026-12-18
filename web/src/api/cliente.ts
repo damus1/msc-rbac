@@ -12,6 +12,7 @@ import {
   Sesion,
   Solicitud,
 } from './tipos';
+import { avisarSesionTerminada } from '../componentes/sesion';
 
 // Cliente real: llama a la API .NET. La sesión viaja en una cookie segura (credentials: 'include').
 async function pedir<T>(metodo: string, ruta: string, cuerpo?: unknown): Promise<T> {
@@ -35,7 +36,11 @@ async function pedir<T>(metodo: string, ruta: string, cuerpo?: unknown): Promise
     }
     // Un 401 sin código de negocio es una sesión vencida. Si la API mandó su código (por ejemplo ERR-13 al
     // ingresar con una contraseña equivocada), se respeta su mensaje.
-    if (respuesta.status === 401 && codigo === 'HTTP-401') mensaje = 'Su sesión terminó. Ingrese nuevamente.';
+    if (respuesta.status === 401 && codigo === 'HTTP-401') {
+      mensaje = 'Su sesión terminó. Ingrese nuevamente.';
+      // Toda la aplicación vuelve al ingreso (App lo ignora si todavía no había sesión, al abrir el portal).
+      if (ruta !== '/api/auth/sesion') avisarSesionTerminada();
+    }
     if (respuesta.status === 404 && codigo === 'HTTP-404')
       mensaje = 'Esta función todavía no está disponible en el servidor.';
     throw new ErrorApi(codigo, mensaje, respuesta.status);

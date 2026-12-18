@@ -1,4 +1,4 @@
-# Manuales de la EVA 3 (versión para entregar)
+# Manuales del Portal de Accesos (versión para entregar)
 
 | Archivo | Qué es |
 |---|---|
@@ -15,11 +15,11 @@ fichas por paso y comandos en bloques tipo terminal.
 Para ver los Word igual que los PDF hay que tener instalada la fuente **Inter** (gratis en Google Fonts); si no, Word
 la reemplaza y los números de página del índice pueden correrse. El PDF es la versión exacta.
 
-## Pendiente
+## Versión actual
 
-- Manual de usuario: captura del correo con el enlace (cuando la API envíe correos).
-- Las pantallas del Hito 2 están capturadas del portal en modo de demostración; se vuelven a tomar del portal
-  desplegado con `scripts\capturas-manual.cmd https://lcs-v2.alumnos.itlopez.com` cuando las rutas estén en main.
+Versión 1.5 (18-12-2026). Las capturas del Hito 2 se tomaron del portal desplegado (versión 1.3). El correo con el
+enlace se muestra con su texto exacto en el procedimiento 2.2, no como captura. La versión 1.5 agrega la sección 5.1
+del manual de usuario: qué ve cada rol cuando algo falla.
 
 ## Cómo se generan (`fuente/`)
 

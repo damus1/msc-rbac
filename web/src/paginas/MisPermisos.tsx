@@ -1,26 +1,23 @@
-import { FormEvent, useEffect, useState } from 'react';
+import { FormEvent, useCallback, useEffect, useState } from 'react';
 import { api, PermisoEfectivo } from '../api';
 import { Aviso } from '../componentes/Aviso';
 import { avisoDeError, avisoOk, EstadoAviso } from '../componentes/avisos';
-import { Mensaje } from '../componentes/Mensaje';
+import { ErrorDeCarga } from '../componentes/ErrorDeCarga';
 import { TablaPermisos } from '../componentes/TablaPermisos';
-import { textoDeError } from '../componentes/textoDeError';
 
 // Pantalla 8 · Mis permisos (HU14, RF-14, T-21). Solo lectura: no hay botones para modificar (CP-15).
 // Incluye el cambio de contraseña con sesión iniciada (HU18).
 export function MisPermisos() {
   const [lista, setLista] = useState<PermisoEfectivo[] | null>(null);
-  const [error, setError] = useState('');
+  const [errorCarga, setErrorCarga] = useState<unknown>(null);
 
-  useEffect(() => {
-    api
-      .misPermisos()
-      .then(setLista)
-      .catch((err) => {
-        setLista([]);
-        setError(textoDeError(err));
-      });
+  const cargar = useCallback(() => {
+    setErrorCarga(null);
+    setLista(null);
+    api.misPermisos().then(setLista).catch(setErrorCarga);
   }, []);
+
+  useEffect(cargar, [cargar]);
 
   return (
     <>
@@ -28,9 +25,10 @@ export function MisPermisos() {
         <h1>Mis permisos</h1>
         <p className="mut">Solo lectura. Si necesita un cambio, pídalo a TI con un ticket.</p>
       </header>
-      {error && <Mensaje tipo="error" texto={error} />}
       <section className="tarjeta" aria-label="Permisos">
-        {lista === null ? (
+        {errorCarga ? (
+          <ErrorDeCarga que="sus permisos" error={errorCarga} onReintentar={cargar} />
+        ) : lista === null ? (
           <p className="mut">Cargando sus permisos…</p>
         ) : (
           <TablaPermisos permisos={lista} vacio="No tiene permisos asignados." />

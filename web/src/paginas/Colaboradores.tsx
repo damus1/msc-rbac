@@ -2,6 +2,7 @@ import { FormEvent, useCallback, useEffect, useState } from 'react';
 import { api, Colaborador, ColaboradorResumen, Perfil } from '../api';
 import { Aviso } from '../componentes/Aviso';
 import { avisoDeError, avisoOk, EstadoAviso } from '../componentes/avisos';
+import { ErrorDeCarga } from '../componentes/ErrorDeCarga';
 import { fecha } from '../componentes/formato';
 import { TablaPermisos } from '../componentes/TablaPermisos';
 
@@ -13,13 +14,15 @@ export function Colaboradores() {
   const [lista, setLista] = useState<ColaboradorResumen[] | null>(null);
   const [elegido, setElegido] = useState<string | null>(null);
   const [aviso, setAviso] = useState<EstadoAviso | null>(null);
+  const [errorCarga, setErrorCarga] = useState<unknown>(null);
 
   const buscar = useCallback(async (t: string) => {
+    setErrorCarga(null);
     try {
       setLista(await api.listarColaboradores(t));
     } catch (err) {
-      setLista([]);
-      setAviso(avisoDeError(err));
+      setLista(null);
+      setErrorCarga(err);
     }
   }, []);
 
@@ -51,7 +54,9 @@ export function Colaboradores() {
           </label>
           <button className="btn">Buscar</button>
         </form>
-        {lista === null ? (
+        {errorCarga ? (
+          <ErrorDeCarga que="la lista de colaboradores" error={errorCarga} onReintentar={() => void buscar(texto)} />
+        ) : lista === null ? (
           <p className="mut">Cargando…</p>
         ) : lista.length === 0 ? (
           <p className="mut">No hay colaboradores que coincidan.</p>
@@ -102,15 +107,17 @@ function Detalle({ usuario, onCambio }: { usuario: string; onCambio: () => void 
   const [motivoBaja, setMotivoBaja] = useState('');
   const [confirmarBaja, setConfirmarBaja] = useState(false);
   const [aviso, setAviso] = useState<EstadoAviso | null>(null);
+  const [errorCarga, setErrorCarga] = useState<unknown>(null);
 
   const cargar = useCallback(async () => {
+    setErrorCarga(null);
     try {
       const [col, per] = await Promise.all([api.obtenerColaborador(usuario), api.listarPerfiles()]);
       setC(col);
       setPerfiles(per);
       setNuevoPerfil('');
     } catch (err) {
-      setAviso(avisoDeError(err));
+      setErrorCarga(err);
     }
   }, [usuario]);
 
@@ -139,7 +146,11 @@ function Detalle({ usuario, onCambio }: { usuario: string; onCambio: () => void 
     return (
       <section className="tarjeta">
         <Aviso aviso={aviso} />
-        <p className="mut">Cargando…</p>
+        {errorCarga ? (
+          <ErrorDeCarga que={`la ficha de ${usuario}`} error={errorCarga} onReintentar={() => void recargar()} />
+        ) : (
+          <p className="mut">Cargando…</p>
+        )}
       </section>
     );
 

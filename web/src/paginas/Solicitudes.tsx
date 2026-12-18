@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api, Perfil, Solicitud, usandoSimulada } from '../api';
 import { BuzonPrueba } from '../componentes/BuzonPrueba';
+import { ErrorDeCarga } from '../componentes/ErrorDeCarga';
 import { Mensaje } from '../componentes/Mensaje';
 import { textoDeError } from '../componentes/textoDeError';
 
@@ -10,15 +11,17 @@ export function Solicitudes() {
   const [perfiles, setPerfiles] = useState<Perfil[]>([]);
   const [elegido, setElegido] = useState<Record<number, number>>({});
   const [aviso, setAviso] = useState<{ tipo: 'ok' | 'error'; texto: string } | null>(null);
+  const [errorCarga, setErrorCarga] = useState<unknown>(null);
 
   async function cargar() {
+    setErrorCarga(null);
     try {
       const [s, p] = await Promise.all([api.listarSolicitudes(), api.listarPerfiles()]);
       setLista(s);
       setPerfiles(p);
     } catch (err) {
-      setLista([]);
-      setAviso({ tipo: 'error', texto: textoDeError(err) });
+      setLista(null);
+      setErrorCarga(err);
     }
   }
   useEffect(() => {
@@ -59,7 +62,9 @@ export function Solicitudes() {
       </header>
       {aviso && <Mensaje tipo={aviso.tipo} texto={aviso.texto} />}
       <section className="tarjeta">
-        {lista === null ? (
+        {errorCarga ? (
+          <ErrorDeCarga que="las solicitudes de acceso" error={errorCarga} onReintentar={() => void cargar()} />
+        ) : lista === null ? (
           <p className="mut">Cargando solicitudes…</p>
         ) : lista.length === 0 ? (
           <p className="mut">

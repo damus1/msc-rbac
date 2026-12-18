@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { api, Perfil, PerfilDetalle, PermisoLegado } from '../api';
 import { Aviso } from '../componentes/Aviso';
 import { avisoDeError, avisoOk, EstadoAviso } from '../componentes/avisos';
+import { ErrorDeCarga } from '../componentes/ErrorDeCarga';
 
 // Pantalla 7 · Perfiles con plantillas versionadas (HU02, HU03; T-15). Un cambio crea una versión nueva y se aplica
 // a todos los que tienen el perfil o solo a algunos; los demás siguen en su versión. Si otro admin guardó antes,
@@ -10,13 +11,15 @@ export function Perfiles() {
   const [lista, setLista] = useState<Perfil[] | null>(null);
   const [elegido, setElegido] = useState<number | null>(null);
   const [aviso, setAviso] = useState<EstadoAviso | null>(null);
+  const [errorCarga, setErrorCarga] = useState<unknown>(null);
 
   const cargar = useCallback(async () => {
+    setErrorCarga(null);
     try {
       setLista(await api.listarPerfiles());
     } catch (err) {
-      setLista([]);
-      setAviso(avisoDeError(err));
+      setLista(null);
+      setErrorCarga(err);
     }
   }, []);
 
@@ -34,7 +37,9 @@ export function Perfiles() {
       </header>
       <Aviso aviso={aviso} />
       <section className="tarjeta">
-        {lista === null ? (
+        {errorCarga ? (
+          <ErrorDeCarga que="los perfiles" error={errorCarga} onReintentar={() => void cargar()} />
+        ) : lista === null ? (
           <p className="mut">Cargando…</p>
         ) : (
           <div className="tabla-scroll">
@@ -78,10 +83,12 @@ function Editor({ id, onGuardado }: { id: number; onGuardado: () => void }) {
   const [usuarios, setUsuarios] = useState<Set<string>>(new Set());
   const [motivo, setMotivo] = useState('');
   const [aviso, setAviso] = useState<EstadoAviso | null>(null);
+  const [errorCarga, setErrorCarga] = useState<unknown>(null);
 
   const clave = (p: { idSistema: number; idPerfilLegado: number }) => `${p.idSistema}:${p.idPerfilLegado}`;
 
   const cargar = useCallback(async () => {
+    setErrorCarga(null);
     try {
       const [p, c] = await Promise.all([api.obtenerPerfil(id), api.catalogoPermisos()]);
       setPerfil(p);
@@ -89,7 +96,7 @@ function Editor({ id, onGuardado }: { id: number; onGuardado: () => void }) {
       setMarcados(new Set(p.permisos.map(clave)));
       setUsuarios(new Set());
     } catch (err) {
-      setAviso(avisoDeError(err));
+      setErrorCarga(err);
     }
   }, [id]);
 
@@ -131,7 +138,11 @@ function Editor({ id, onGuardado }: { id: number; onGuardado: () => void }) {
     return (
       <section className="tarjeta">
         <Aviso aviso={aviso} />
-        <p className="mut">Cargando…</p>
+        {errorCarga ? (
+          <ErrorDeCarga que="el perfil" error={errorCarga} onReintentar={() => void cargar()} />
+        ) : (
+          <p className="mut">Cargando…</p>
+        )}
       </section>
     );
 

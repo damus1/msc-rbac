@@ -403,3 +403,24 @@ input.solo-lectura {
   background: var(--hielo);
   color: var(--mut);
 }
+
+/* Estado de error propio de cada pantalla: reemplaza la lista o el formulario cuando su carga falla (A1). */
+.estado-error {
+  border: 1px solid #f0b9b7;
+  border-left: 4px solid var(--rojo);
+  background: #fdf3f2;
+  border-radius: 8px;
+  padding: 12px 14px;
+  display: grid;
+  gap: 4px;
+}
+.estado-error p {
+  margin: 0;
+}
+.estado-error-titulo {
+  font-weight: 600;
+  color: #8a201c;
+}
+.estado-error .fila {
+  margin-top: 6px;
+}

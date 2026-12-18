@@ -24,7 +24,22 @@ jobs:
       - name: Compilar
         run: dotnet build MscRbac.slnx --no-restore --configuration Release
       - name: Pruebas unitarias
-        run: dotnet test MscRbac.slnx --no-build --configuration Release --logger "console;verbosity=normal"
+        run: >-
+          dotnet test MscRbac.slnx --no-build --configuration Release
+          --logger "console;verbosity=normal" --logger trx --results-directory resultados-pruebas
+      # Informe de ejecución de pruebas (A6): queda en el resumen del job y como artefacto descargable,
+      # también cuando alguna prueba falla.
+      - name: Informe de ejecución de pruebas
+        if: always()
+        run: python3 scripts/resumen-pruebas.py resultados-pruebas | tee informe-pruebas.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Publicar informe de pruebas
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: informe-pruebas-api
+          path: |
+            informe-pruebas.md
+            resultados-pruebas/**/*.trx
 
   portal-web:
     name: Portal web (ESLint, Prettier y compilación)
@@ -58,4 +73,4 @@ jobs:
       - uses: gitleaks/gitleaks-action@v2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GITLEAKS_CONFIG: .gitleaks.toml
+          GITLEAKS_CONFIG: .gitleaks.toml

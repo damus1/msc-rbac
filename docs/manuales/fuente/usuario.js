@@ -306,7 +306,19 @@ function cuerpo() {
   add(espacio(200));
 
   // 5 ─────────────────────────────────────────────
-  add(h1('5', 'Mensajes de error', { intro: 'Catálogo completo de los mensajes que puede mostrar el portal, en orden de código.' }));
+  add(h1('5', 'Cuando algo falla', { intro: 'Qué ve cada rol cuando una pantalla no puede cargar, y el catálogo completo de mensajes de error.' }));
+  add(h2('5.1', 'Qué ve cada rol cuando algo falla', { before: 0 }));
+  add(p('Cada pantalla muestra su propio recuadro rojo cuando no puede cargar su información: dice **qué** no se pudo cargar (por ejemplo, "No se pudo cargar sus permisos"), **por qué**, **qué hacer** y, cuando lo hay, el **código para TI**. La pantalla nunca queda en "Cargando…" ni muestra una lista vacía como si no hubiera datos.'));
+  add(tabla(['Qué pasó', 'Colaborador', 'Administrador TI', 'Botón en el recuadro'], [
+    ['No hay conexión con el servidor', 'En **Mis permisos**: "No se pudo cargar sus permisos. No hay conexión con el servidor."', 'En la pantalla que estaba usando (Solicitudes, Colaboradores, Perfiles, Comparar y clonar, Excepciones), con el mismo texto', '**Reintentar**'],
+    ['Su sesión terminó (venció o la cuenta fue dada de baja)', 'Vuelve a la pantalla de ingreso con el aviso "Su sesión terminó. Ingrese nuevamente para continuar."', 'Igual que el Colaborador; lo que no alcanzó a guardar debe repetirlo', '**Ingresar de nuevo**'],
+    ['La cuenta no tiene el permiso', 'No ve las pantallas de administración en el menú', 'Si su rol cambió mientras trabajaba: "Su cuenta no tiene permiso para ver esta información."', 'Ninguno: pida el acceso a TI con un ticket'],
+    ['Lo que abrió ya no existe', '—', 'Al abrir la ficha de un colaborador o un perfil que otro administrador cambió: "Lo que busca ya no existe o fue cambiado por otra persona."', '**Reintentar** o volver a la lista'],
+    ['El servidor tuvo un problema', '"El servidor tuvo un problema al responder." y el código para TI', 'Lo mismo, en la pantalla que falló', '**Reintentar**; si se repite, avise a TI con la hora y el código'],
+  ], [2000, 2500, 2900, ANCHO - 7400], { size: 17 }));
+  add(espacio());
+  add(aviso('info', ['Si falla una acción (aprobar, guardar, dar de baja), la pantalla no se borra: el mensaje aparece arriba con su código ERR-xx, y la tabla de la sección 5.2 dice qué hacer.', 'Si falla el servidor de caché (Redis), el portal y las aplicaciones siguen respondiendo con los permisos de la base de datos; nadie ve un error, solo una respuesta algo más lenta.']));
+  add(h2('5.2', 'Catálogo de mensajes de error'));
   add(tabla(['Código', 'Qué significa', 'Qué hacer'], Object.entries(ERR).map(([c, [a, b]]) => [c, a, b]), [1100, 4500, ANCHO - 5600],
     { colMono: 0, size: 18, lineaTop: C.rojo, cabFill: C.rojoTinte }));
   add(espacio());
