@@ -29,7 +29,7 @@ INSERT @resultado VALUES (N'Leer rbac.colaborador', N'permitido', IIF(@ok = 1, N
 
 BEGIN TRY
     BEGIN TRAN;
-    UPDATE rbac.colaborador SET estado = estado WHERE 1 = 0;
+    EXEC (N'UPDATE rbac.colaborador SET estado = estado WHERE 1 = 0;');
     ROLLBACK;
     SET @ok = 1;
 END TRY BEGIN CATCH IF @@TRANCOUNT > 0 ROLLBACK; SET @ok = 0; END CATCH
@@ -46,13 +46,18 @@ BEGIN TRY
 END TRY BEGIN CATCH SET @ok = 0; END CATCH
 INSERT @resultado VALUES (N'Crear o borrar tablas', N'rechazado', IIF(@ok = 1, N'permitido', N'rechazado'));
 
+-- SQL Server rechaza al compilar cualquier UPDATE sobre una tabla ledger: se ejecuta como SQL dinámico para que el
+-- error ocurra en un ámbito interno y TRY/CATCH lo capture.
 BEGIN TRY
     BEGIN TRAN;
-    UPDATE rbac.evento_auditoria SET tipo_evento = tipo_evento WHERE 1 = 0;
+    EXEC (N'UPDATE rbac.evento_auditoria SET tipo_evento = tipo_evento WHERE 1 = 0;');
     ROLLBACK;
     SET @ok = 1;
 END TRY BEGIN CATCH IF @@TRANCOUNT > 0 ROLLBACK; SET @ok = 0; END CATCH
 INSERT @resultado VALUES (N'Modificar la bitácora', N'rechazado', IIF(@ok = 1, N'permitido', N'rechazado'));
+
+SET @ok = IIF(HAS_PERMS_BY_NAME(N'rbac.evento_auditoria', N'OBJECT', N'DELETE') = 1, 1, 0);
+INSERT @resultado VALUES (N'Borrar eventos de la bitácora', N'rechazado', IIF(@ok = 1, N'permitido', N'rechazado'));
 
 SET @ok = IIF(IS_SRVROLEMEMBER(N'sysadmin') = 1 OR IS_MEMBER(N'db_owner') = 1, 1, 0);
 INSERT @resultado VALUES (N'Ser sysadmin o db_owner', N'rechazado', IIF(@ok = 1, N'permitido', N'rechazado'));
