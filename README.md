@@ -117,11 +117,12 @@ con 600 usuarios simultáneos:
 | RD-03 Redis detenido | 1,9 ms | < 100 ms | 0 % |
 | RD-04 con un cambio de permisos por segundo | 1,5 ms | < 24 ms, 0 desfases SQL/Redis | 0 % |
 
-## Pendientes declarados
+## Seguridad de la base de datos
 
-| Pendiente | Motivo | Impacto |
-|---|---|---|
-| La API se conecta a SQL Server con el usuario `sa` (RI-06, CP-38) | El ambiente del curso se instaló con `sa`; falta crear un usuario con permisos mínimos | Si alguien obtiene la cadena de conexión, tiene control total de la base |
+La API se conecta a SQL Server con el usuario `msc_rbac_app` (RI-06, CP-38), que solo lee, escribe y ejecuta
+procedimientos en `SecurityNetDemo`: no puede cambiar tablas, modificar la bitácora ni administrar el servidor. La
+cuenta `sa` se usa solo durante el despliegue, para crear o actualizar la base. Prueba:
+[`database/pruebas/permisos_usuario_app.sql`](database/pruebas/permisos_usuario_app.sql).
 
 ## Estructura del repositorio
 

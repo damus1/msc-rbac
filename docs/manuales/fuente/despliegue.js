@@ -132,9 +132,11 @@ function cuerpo() {
 
   add(h2('3.2', 'Secretos', M));
   add(tabla(['Variable', 'Propósito', 'Obligatoria', 'Sensible'], [
-    ['SQL_SA_PASSWORD', 'Contraseña del usuario `sa` de SQL Server', 'Sí', 'Sí'],
+    ['SQL_SA_PASSWORD', 'Contraseña del usuario `sa` de SQL Server. Solo la usa el despliegue (paso 5), nunca la API', 'Sí', 'Sí'],
+    ['SQL_APP_PASSWORD', 'Contraseña del usuario `msc_rbac_app`, con el que la API se conecta a SQL Server (permisos mínimos, RI-06)', 'Sí', 'Sí'],
     ['REDIS_PASSWORD', 'Contraseña de Redis', 'Sí', 'Sí'],
     ['CORREO_UI_AUTH', 'Usuario y clave del buzón de prueba, forma `usuario:clave`', 'Sí', 'Sí'],
+    ['CLAVE_CUENTAS_PRUEBA', 'Contraseña de las cinco cuentas de prueba del portal. La crea `clave-cuentas-prueba.sh`; a la base va solo su hash (`5-clave-cuentas-prueba.ps1`). Se entrega por un canal aparte', 'Para las pruebas', 'Sí'],
     ['CLAVE_APP_CARGA', 'Clave de la aplicación satélite de prueba (código 10) para la consulta de permisos y la prueba de carga. La crea `clave-aplicacion.sh` (paso 7); a la base va solo su hash', 'Para el paso 7', 'Sí'],
   ], [2500, ANCHO - 2500 - 2500, 1350, 1150], { colMono: 0 }));
   add(espacio());
@@ -151,12 +153,12 @@ function cuerpo() {
   add(p('Las define `3-desplegar-api.ps1` en el grupo de aplicaciones `msc-rbac`. No hay que escribirlas a mano.'));
   add(tabla(['Variable', 'Propósito', 'Valor', 'Sensible'], [
     ['ASPNETCORE_ENVIRONMENT', 'Ambiente de ejecución', '`Production`', 'No'],
-    ['ConnectionStrings__Sql', 'Conexión a SQL Server (base `SecurityNetDemo`)', 'Servidor `-Sql`, puerto 1433, usuario `sa` y `SQL_SA_PASSWORD`', 'Sí'],
+    ['ConnectionStrings__Sql', 'Conexión a SQL Server (base `SecurityNetDemo`)', 'Servidor `-Sql`, puerto 1433, usuario `msc_rbac_app` y `SQL_APP_PASSWORD`', 'Sí'],
     ['ConnectionStrings__Redis', 'Conexión a Redis', 'Servidor `-Redis`, puerto 6379 y `REDIS_PASSWORD`', 'Sí'],
     ['Correo__Servidor', 'Servidor SMTP de prueba', 'Parámetro `-Correo`', 'No'],
     ['Correo__Puerto', 'Puerto SMTP', '`1025`', 'No'],
     ['Portal__Url', 'Dirección pública del portal, para los enlaces de los correos', 'Parámetro `-Portal`', 'No'],
-    ['BaseDatos__InicializarAlArrancar', 'Aplicar los scripts de la base al arrancar', '`true` en api1, `false` en api2', 'No'],
+    ['BaseDatos__InicializarAlArrancar', 'Aplicar los scripts de la base al arrancar', '`false`: la base la actualiza el paso 5 con `sa`', 'No'],
     ['Directorio__Sondeo__Habilitado', 'Revisión del directorio cada 10 minutos (T-13)', '`true` en api1, `false` en api2', 'No'],
     ['DirectorioSimulado__Habilitado', 'Encender la API que simula el aviso del directorio (T-13). En producción va apagada', '`true` en el servidor de evaluación', 'No'],
     ['Instancia', 'Nombre de la instancia en los registros', '`api1` o `api2`', 'No'],
@@ -245,8 +247,12 @@ function cuerpo() {
     'cd C:\\msc-rbac\\codigo\\deploy\\windows',
     'powershell -ExecutionPolicy Bypass -File .\\3-desplegar-api.ps1 -Instancia api1',
   ]));
-  add(p('El script descarga la última versión del código, compila la API, crea el grupo de aplicaciones `msc-rbac` y el sitio `msc-rbac-api` en el puerto 80, configura las variables de entorno (sección 3.3) y prueba `http://localhost/api/salud`. **La primera vez crea la base `SecurityNetDemo` con los datos semilla** (capítulo 05).'));
-  add(aviso('resultado', 'La prueba de `http://localhost/api/salud` termina bien y la respuesta indica `"sql": "OK"` y `"redis": "OK"`.'));
+  add(p('El script descarga la última versión del código, compila la API, crea el grupo de aplicaciones `msc-rbac` y el sitio `msc-rbac-api` en el puerto 80, configura las variables de entorno (sección 3.3) y prueba `http://localhost/api/salud`. **Además crea o actualiza la base `SecurityNetDemo` con los datos semilla** (capítulo 05) y el usuario **`msc_rbac_app`**, con el que se conectan las dos API: lee, escribe y ejecuta procedimientos solo en esa base, y no puede cambiar tablas, modificar la bitácora ni administrar el servidor (RI-06, CP-38). La contraseña de `sa` se usa solo durante este paso y no queda en IIS.'));
+  add(codigo('WINDOWS 1 · PowerShell (administrador) · comprobar los permisos del usuario de la API', [
+    'cd C:\\msc-rbac\\codigo\\tests\\carga',
+    '.\\ejecutar-sql.ps1 ..\\..\\database\\pruebas\\permisos_usuario_app.sql',
+  ]));
+  add(aviso('resultado', 'La prueba de `http://localhost/api/salud` termina bien y la respuesta indica `"sql": "OK"` y `"redis": "OK"`. La comprobación de permisos termina con `OK: msc_rbac_app tiene solo los permisos que la API necesita.`'));
   add(aviso('error', 'Si IIS muestra **"HTTP Error 500.30"**, la API no pudo arrancar porque no llega a SQL Server o a Redis: revisar el Visor de eventos y comprobar que ambos respondan.'));
 
   add(espacio(200, true));
@@ -256,7 +262,7 @@ function cuerpo() {
     'cd C:\\msc-rbac\\codigo\\deploy\\windows',
     'powershell -ExecutionPolicy Bypass -File .\\3-desplegar-api.ps1 -Instancia api2',
   ]));
-  add(p('Hace lo mismo que el paso 5, pero **no aplica los scripts de la base**: la base ya la creó api1.'));
+  add(p('Hace lo mismo que el paso 5, pero **no toca la base**: la base y el usuario `msc_rbac_app` ya los creó api1. Si se despliega antes que la Windows 1, la API no puede conectarse a SQL Server.'));
   add(aviso('resultado', 'La prueba de `http://localhost/api/salud` termina bien en la Windows 2.'));
 
   add(espacio(200, true));
@@ -277,7 +283,7 @@ function cuerpo() {
   // 05 ─────────────────────────────────────────────
   add(h1('05', 'Datos semilla', { mono: true, intro: 'Datos de prueba que se cargan solos la primera vez que arranca api1. Son 100 % sintéticos: no derivan de la base real de MSC.' }));
   add(h2('5.1', 'Cómo se cargan', { before: 0, ...M }));
-  add(p('Al arrancar con `BaseDatos__InicializarAlArrancar = true` (solo api1), la API crea la base `SecurityNetDemo` y aplica los scripts de la carpeta `database/` en este orden: primero la base legada del taller y luego el esquema del sistema nuevo. **Cada script se aplica una sola vez** y queda registrado en la tabla `dbo.script_aplicado`.'));
+  add(p('En el paso 5, el despliegue de api1 ejecuta la API en modo `--solo-migrar` con la cuenta `sa`: crea la base `SecurityNetDemo` y aplica los scripts de la carpeta `database/` en este orden: primero la base legada del taller y luego el esquema del sistema nuevo. **Cada script se aplica una sola vez** y queda registrado en la tabla `dbo.script_aplicado`.'));
   add(tabla(['Script', 'Contenido'], [
     ['database/legado/00_crear_bases.sql', 'Crea la base demo de MSC.Security'],
     ['database/legado/01_esquema.sql', 'Tablas de la base legada'],
@@ -388,7 +394,7 @@ function cuerpo() {
 
   // 11 ─────────────────────────────────────────────
   add(h1('11', 'Pendientes conocidos', { mono: true, intro: 'Puntos que todavía no están resueltos en la versión desplegada. Se mantienen identificados para verificarlos.' }));
-  add(aviso('pendiente', 'La API usa el usuario `sa` de SQL Server. El diseño (RI-06, CP-38) pide un usuario propio de la aplicación con permisos mínimos; se agregará junto con los scripts de la base.', 'Pendiente · usuario de SQL Server'));
+  add(p('No quedan pendientes en esta versión. El último, el uso de la cuenta `sa` por la API (RI-06, CP-38), se resolvió en la versión 1.4: la API se conecta con el usuario `msc_rbac_app` (paso 5).'));
   return out;
 }
 

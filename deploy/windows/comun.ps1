@@ -1,7 +1,7 @@
 ﻿# Funciones compartidas por los scripts de Windows.
 function Paso($t) { Write-Host "`n$t" -ForegroundColor Cyan }
 
-# La "configuración para las Windows" son las contraseñas de SQL Server y Redis que genera
+# La "configuración para las Windows" son las contraseñas de SQL Server (sa y el usuario de la API) y Redis que genera
 # deploy/linux/instalar.sh, en una línea (Base64, que NO cifra: por eso no se publica por la red).
 # Se obtiene así, en orden:
 #   1. el parámetro -Configuracion;
@@ -10,7 +10,13 @@ function Paso($t) { Write-Host "`n$t" -ForegroundColor Cyan }
 # Nunca se guarda en el repositorio (SEC-04).
 function Leer-Secretos([string]$Configuracion) {
   $archivo = 'C:\msc-rbac\secretos.txt'
-  if (-not $Configuracion -and (Test-Path $archivo)) { $Configuracion = Get-Content $archivo -Raw }
+  if (-not $Configuracion -and (Test-Path $archivo)) {
+    $Configuracion = Get-Content $archivo -Raw
+    # Una configuración guardada antes de existir el usuario de la API en SQL Server (SQL_APP_PASSWORD) no sirve:
+    # se pide de nuevo la línea completa.
+    $guardada = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($Configuracion.Trim()))
+    if ($guardada -notmatch 'SQL_APP_PASSWORD=') { $Configuracion = $null }
+  }
   if (-not $Configuracion) {
     Write-Host 'En el Linux, como root, ejecute:  bash /opt/msc-rbac/deploy/linux/configuracion-windows.sh'
     $Configuracion = Read-Host 'Pegue aquí la línea que muestra'
@@ -19,7 +25,9 @@ function Leer-Secretos([string]$Configuracion) {
   $texto = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($Configuracion))
   $valores = @{}
   foreach ($par in $texto.Split(';')) { $k, $v = $par.Split('=', 2); if ($k) { $valores[$k] = $v } }
-  if (-not $valores.SQL_SA_PASSWORD -or -not $valores.REDIS_PASSWORD) { throw 'La configuración no es válida.' }
+  if (-not $valores.SQL_SA_PASSWORD -or -not $valores.SQL_APP_PASSWORD -or -not $valores.REDIS_PASSWORD) {
+    throw 'La configuración no es válida: en el Linux, ejecute de nuevo instalar.sh y configuracion-windows.sh.'
+  }
 
   New-Item -ItemType Directory -Force 'C:\msc-rbac' | Out-Null
   Set-Content $archivo $Configuracion -NoNewline

@@ -32,9 +32,14 @@ if [[ ! -f $SECRETOS ]]; then
   touch "$SECRETOS" && chmod 600 "$SECRETOS"
   cat > "$SECRETOS" <<FIN
 SQL_SA_PASSWORD=Msc-$(aleatoria 24)
+SQL_APP_PASSWORD=App-$(aleatoria 24)
 REDIS_PASSWORD=$(aleatoria 32)
 CORREO_UI_AUTH=revisor:$(aleatoria 16)
 FIN
+fi
+# Instalaciones anteriores no tenían la contraseña del usuario de la API en SQL Server (RI-06): se agrega una vez.
+if ! grep -q '^SQL_APP_PASSWORD=' "$SECRETOS"; then
+  echo "SQL_APP_PASSWORD=App-$(openssl rand -base64 48 | tr -dc 'A-Za-z0-9' | head -c 24)" >> "$SECRETOS"
 fi
 if grep -q 'CAMBIAR' "$SECRETOS"; then
   echo "ERROR: $SECRETOS todavía tiene valores CAMBIAR de la plantilla. Escriba las contraseñas y repita." >&2
