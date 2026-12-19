@@ -1,5 +1,7 @@
 import {
   Api,
+  CampanaDetalle,
+  CampanaResumen,
   Colaborador,
   ColaboradorResumen,
   Comparacion,
@@ -120,6 +122,12 @@ export const apiReal: Api = {
   renombrarDepartamento: (id, nombre) => pedir<void>('POST', `/api/departamentos/${id}/nombre`, { nombre }),
   cambiarEstadoDepartamento: (id, activo, motivo) =>
     pedir<void>('POST', `/api/departamentos/${id}/estado`, { activo, motivo }),
+  listarCampanas: () => pedir<CampanaResumen[]>('GET', '/api/recertificaciones'),
+  obtenerCampana: (id) => pedir<CampanaDetalle>('GET', `/api/recertificaciones/${id}`),
+  abrirCampana: (idDepartamento) => pedir<CampanaDetalle>('POST', '/api/recertificaciones', { idDepartamento }),
+  decidirAcceso: (idCampana, idItem, decision, motivo) =>
+    pedir<void>('POST', `/api/recertificaciones/${idCampana}/accesos/${idItem}`, { decision, motivo }),
+  cerrarCampana: (id) => pedir<void>('POST', `/api/recertificaciones/${id}/cerrar`),
   consultarBitacora: (f) => pedir<PaginaBitacora>('GET', `/api/bitacora?${consultaBitacora(f)}`),
   urlAdjunto: (id) => `/api/bitacora/adjuntos/${id}`,
 };

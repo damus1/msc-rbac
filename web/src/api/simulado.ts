@@ -1,5 +1,6 @@
 import {
   Api,
+  CampanaDetalle,
   Colaborador,
   CorreoSimulado,
   Departamento,
@@ -97,6 +98,63 @@ const conPerfiles = (d: Omit<Departamento, 'perfilesVigentes'>): Departamento =>
   perfilesVigentes: perfiles.filter((p) => p.activo && p.departamento === d.nombre).length,
 });
 const nombreLimpio = (nombre: string) => nombre.trim().split(/\s+/).filter(Boolean).join(' ');
+
+// Campañas de recertificación (HU11): los accesos se fotografían al abrir la campaña.
+type ItemInterno = CampanaDetalle['items'][number] & { idPerfil?: number; idExcepcion?: number };
+interface CampanaInterna extends Omit<
+  CampanaDetalle['campana'],
+  'departamento' | 'total' | 'confirmados' | 'revocados'
+> {
+  items: ItemInterno[];
+}
+const campanas: CampanaInterna[] = [];
+let siguienteItem = 1;
+function nuevoItem(
+  p: { usuario: string; nombre: string },
+  origen: ItemInterno['origen'],
+  descripcion: string,
+  ref: { idPerfil?: number; idExcepcion?: number },
+): ItemInterno {
+  return {
+    id: siguienteItem++,
+    usuario: p.usuario,
+    nombre: p.nombre,
+    origen,
+    descripcion,
+    decision: null,
+    motivo: null,
+    decididaPor: null,
+    decididaEn: null,
+    ...ref,
+  };
+}
+const resumenCampana = (c: CampanaInterna): CampanaDetalle['campana'] => ({
+  id: c.id,
+  idDepartamento: c.idDepartamento,
+  departamento: departamentos.find((d) => d.id === c.idDepartamento)!.nombre,
+  estado: c.estado,
+  abiertaEn: c.abiertaEn,
+  abiertaPor: c.abiertaPor,
+  cerradaEn: c.cerradaEn,
+  cerradaPor: c.cerradaPor,
+  total: c.items.length,
+  confirmados: c.items.filter((x) => x.decision === 'CONFIRMA').length,
+  revocados: c.items.filter((x) => x.decision === 'REVOCA').length,
+});
+const detalleCampana = (c: CampanaInterna): CampanaDetalle => ({
+  campana: resumenCampana(c),
+  items: c.items.map((i) => ({
+    id: i.id,
+    usuario: i.usuario,
+    nombre: i.nombre,
+    origen: i.origen,
+    descripcion: i.descripcion,
+    decision: i.decision,
+    motivo: i.motivo,
+    decididaPor: i.decididaPor,
+    decididaEn: i.decididaEn,
+  })),
+});
 
 const ultima = (p: PerfilInterno) => p.versiones[p.versiones.length - 1];
 const resumenPerfil = (p: PerfilInterno): Perfil => ({
@@ -754,6 +812,113 @@ export const apiSimulada: Api = {
     registrar(activo ? 'DEPARTAMENTO_ACTIVADO' : 'DEPARTAMENTO_DESACTIVADO', null, {
       justificacion: motivo.trim() || undefined,
       detalle: { idDepartamento: id },
+    });
+  },
+
+  async listarCampanas() {
+    await espera(150);
+    exigirAdmin();
+    return [...campanas]
+      .sort((a, b) => (a.estado === b.estado ? b.id - a.id : a.estado === 'ABIERTA' ? -1 : 1))
+      .map((c) => resumenCampana(c));
+  },
+
+  async obtenerCampana(id) {
+    await espera();
+    exigirAdmin();
+    const c = campanas.find((x) => x.id === id);
+    if (!c) throw new ErrorApi('ERR-06', 'La campaña no existe.', 404);
+    return detalleCampana(c);
+  },
+
+  async abrirCampana(idDepartamento) {
+    await espera();
+    const yo = exigirAdmin();
+    const dep = departamentos.find((d) => d.id === idDepartamento && d.activo);
+    if (!dep) throw new ErrorApi('ERR-06', 'El departamento no existe o está desactivado.');
+    if (campanas.some((c) => c.idDepartamento === idDepartamento && c.estado === 'ABIERTA'))
+      throw new ErrorApi('ERR-06', 'Ese departamento ya tiene una campaña abierta. Ciérrela antes de abrir otra.', 409);
+    const items: ItemInterno[] = [];
+    for (const p of personas.filter((x) => x.estado === 'ACTIVO' && x.departamento === dep.nombre)) {
+      for (const a of p.asignaciones)
+        items.push(
+          nuevoItem(p, 'PERFIL', `Perfil ${perfiles.find((x) => x.id === a.idPerfil)!.nombre} v${a.version}`, {
+            idPerfil: a.idPerfil,
+          }),
+        );
+      for (const e of excepciones.filter(
+        (x) => x.usuario === p.usuario && x.tipo === 'CONCESION' && x.estado === 'APROBADA' && x.termina >= hoy(),
+      ))
+        items.push(
+          nuevoItem(p, 'EXCEPCION', `Excepción ${e.sistema} / ${e.perfilLegado} hasta ${e.termina}`, {
+            idExcepcion: e.id,
+          }),
+        );
+    }
+    if (items.length === 0)
+      throw new ErrorApi('ERR-06', 'Las personas activas de ese departamento no tienen accesos vigentes que revisar.');
+    const c: CampanaInterna = {
+      id: campanas.length + 1,
+      idDepartamento,
+      estado: 'ABIERTA',
+      abiertaEn: new Date().toISOString(),
+      abiertaPor: yo.usuario,
+      cerradaEn: null,
+      cerradaPor: null,
+      items,
+    };
+    campanas.push(c);
+    registrar('RECERTIFICACION_ABIERTA', null, { detalle: { idCampana: c.id, idDepartamento, accesos: items.length } });
+    return detalleCampana(c);
+  },
+
+  async decidirAcceso(idCampana, idItem, decision, motivo) {
+    await espera();
+    const yo = exigirAdmin();
+    const c = campanas.find((x) => x.id === idCampana);
+    const it = c?.items.find((x) => x.id === idItem);
+    if (!c || !it) throw new ErrorApi('ERR-06', 'La campaña o el acceso no existen.', 404);
+    if (decision === 'REVOCA' && !motivo.trim())
+      throw new ErrorApi('ERR-03', 'Elija confirmar o revocar. Para revocar, escriba el motivo.');
+    if (c.estado !== 'ABIERTA')
+      throw new ErrorApi('ERR-05', 'La campaña ya está cerrada: es de solo lectura. Recargue para ver su estado.', 409);
+    if (it.decision)
+      throw new ErrorApi('ERR-05', 'Otro administrador ya revisó ese acceso. Recargue para ver su decisión.', 409);
+    it.decision = decision;
+    it.motivo = motivo.trim() || null;
+    it.decididaPor = yo.usuario;
+    it.decididaEn = new Date().toISOString();
+    const p = buscar(it.usuario)!;
+    if (decision === 'REVOCA') {
+      if (it.idPerfil) p.asignaciones = p.asignaciones.filter((a) => a.idPerfil !== it.idPerfil);
+      const e = excepciones.find((x) => x.id === it.idExcepcion && x.estado === 'APROBADA');
+      if (e) e.estado = 'REVOCADA';
+      p.marca++;
+    }
+    registrar(decision === 'REVOCA' ? 'ACCESO_REVOCADO' : 'ACCESO_CONFIRMADO', p.usuario, {
+      justificacion: it.motivo ?? undefined,
+      detalle: { idCampana, idItem, origen: it.origen, acceso: it.descripcion },
+    });
+  },
+
+  async cerrarCampana(id) {
+    await espera();
+    const yo = exigirAdmin();
+    const c = campanas.find((x) => x.id === id);
+    if (!c) throw new ErrorApi('ERR-06', 'La campaña no existe.', 404);
+    if (c.estado !== 'ABIERTA')
+      throw new ErrorApi('ERR-05', 'La campaña ya está cerrada: es de solo lectura. Recargue para ver su estado.', 409);
+    if (c.items.some((x) => !x.decision))
+      throw new ErrorApi(
+        'ERR-03',
+        'Quedan accesos sin revisar. Confirme o revoque cada uno antes de cerrar la campaña.',
+      );
+    c.estado = 'CERRADA';
+    c.cerradaEn = new Date().toISOString();
+    c.cerradaPor = yo.usuario;
+    const r = resumenCampana(c);
+    registrar('RECERTIFICACION_CERRADA', null, {
+      detalle: { idCampana: id, confirmados: r.confirmados, revocados: r.revocados },
     });
   },
 

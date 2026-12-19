@@ -79,6 +79,41 @@ export interface Departamento {
   perfilesVigentes: number;
 }
 
+// ---------- Recertificación de accesos (HU11) ----------
+
+export interface CampanaResumen {
+  id: number;
+  idDepartamento: number;
+  departamento: string;
+  estado: 'ABIERTA' | 'CERRADA';
+  abiertaEn: string; // ISO 8601 en UTC
+  abiertaPor: string | null;
+  cerradaEn: string | null;
+  cerradaPor: string | null;
+  total: number;
+  confirmados: number;
+  revocados: number;
+}
+
+export type OrigenAcceso = 'PERFIL' | 'EXCEPCION' | 'MIGRADO';
+
+export interface ItemRecertificacion {
+  id: number;
+  usuario: string;
+  nombre: string;
+  origen: OrigenAcceso;
+  descripcion: string;
+  decision: 'CONFIRMA' | 'REVOCA' | null;
+  motivo: string | null;
+  decididaPor: string | null;
+  decididaEn: string | null;
+}
+
+export interface CampanaDetalle {
+  campana: CampanaResumen;
+  items: ItemRecertificacion[];
+}
+
 export type EstadoColaborador = 'ACTIVO' | 'DESACTIVADO';
 
 export interface ColaboradorResumen {
@@ -103,7 +138,7 @@ export interface Comparacion {
 }
 
 export type TipoExcepcion = 'CONCESION' | 'RETIRO';
-export type EstadoExcepcion = 'PENDIENTE' | 'APROBADA' | 'RECHAZADA' | 'VENCIDA';
+export type EstadoExcepcion = 'PENDIENTE' | 'APROBADA' | 'RECHAZADA' | 'VENCIDA' | 'REVOCADA';
 
 export interface Adjunto {
   nombre: string;
@@ -247,6 +282,14 @@ export interface Api {
   renombrarDepartamento(id: number, nombre: string): Promise<void>;
   /** Activa o desactiva un departamento. Desactivar exige motivo y que no tenga perfiles vigentes. */
   cambiarEstadoDepartamento(id: number, activo: boolean, motivo: string): Promise<void>;
+
+  // Recertificación (HU11)
+  listarCampanas(): Promise<CampanaResumen[]>;
+  obtenerCampana(id: number): Promise<CampanaDetalle>;
+  abrirCampana(idDepartamento: number): Promise<CampanaDetalle>;
+  /** Confirma o revoca un acceso. Revocar exige motivo y rige al instante. */
+  decidirAcceso(idCampana: number, idItem: number, decision: 'CONFIRMA' | 'REVOCA', motivo: string): Promise<void>;
+  cerrarCampana(id: number): Promise<void>;
 
   // Bitácora (HU04)
   consultarBitacora(filtro: FiltroBitacora): Promise<PaginaBitacora>;

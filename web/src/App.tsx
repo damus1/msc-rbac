@@ -11,6 +11,7 @@ import { Excepciones } from './paginas/Excepciones';
 import { Ingreso } from './paginas/Ingreso';
 import { MisPermisos } from './paginas/MisPermisos';
 import { PedirEnlace } from './paginas/PedirEnlace';
+import { Recertificacion } from './paginas/Recertificacion';
 import { Perfiles } from './paginas/Perfiles';
 import { SolicitarAcceso } from './paginas/SolicitarAcceso';
 import { Solicitudes } from './paginas/Solicitudes';
@@ -148,6 +149,7 @@ export default function App() {
         {vista === 'perfiles' && <Perfiles />}
         {vista === 'departamentos' && <Departamentos />}
         {vista === 'excepciones' && <Excepciones sesion={sesion} />}
+        {vista === 'recertificacion' && <Recertificacion />}
         {vista === 'bitacora' && <Bitacora />}
         {vista === 'mis-permisos' && <MisPermisos />}
       </Marco>
