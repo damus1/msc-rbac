@@ -23,7 +23,9 @@ def leer(ruta):
     resultados = []
     for r in raiz.iterfind('.//t:UnitTestResult', NS):
         resultados.append((metodos.get(r.get('testId'), '?'), r.get('testName'), r.get('outcome'), r.get('duration', '')))
-    proyecto = os.path.basename(os.path.dirname(ruta)) or os.path.splitext(os.path.basename(ruta))[0]
+    # Nombre del proyecto de pruebas: el ensamblado que ejecutó las pruebas (Msc.Rbac.Domain.Tests.dll, etc.).
+    ensamblado = next((u.get('storage', '') for u in raiz.iterfind('.//t:UnitTest', NS)), '')
+    proyecto = os.path.splitext(os.path.basename(ensamblado.replace('\\', '/')))[0] or os.path.basename(ruta)
     return proyecto, resultados
 
 
