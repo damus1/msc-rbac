@@ -424,3 +424,27 @@ input.solo-lectura {
 .estado-error .fila {
   margin-top: 6px;
 }
+
+/* Bitácora de auditoría (HU04): detalle de un evento como lista de datos. */
+.detalle-evento {
+  display: grid;
+  grid-template-columns: minmax(160px, max-content) 1fr;
+  gap: 4px 16px;
+  margin: 4px 0;
+  padding: 10px 14px;
+  background: var(--hielo);
+  border-left: 4px solid var(--oceano);
+  border-radius: 6px;
+}
+.detalle-evento dt {
+  color: var(--mut);
+}
+.detalle-evento dd {
+  margin: 0;
+  word-break: break-word;
+}
+.tabla-bitacora td:first-child,
+.tabla-bitacora .tag,
+.tabla-bitacora .btn {
+  white-space: nowrap;
+}

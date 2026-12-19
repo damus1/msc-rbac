@@ -3,6 +3,7 @@ import {
   Colaborador,
   CorreoSimulado,
   ErrorApi,
+  EventoBitacora,
   Excepcion,
   Perfil,
   PerfilDetalle,
@@ -10,6 +11,7 @@ import {
   PermisoLegado,
   Sesion,
   Solicitud,
+  TAMANO_BITACORA,
 } from './tipos';
 
 // API simulada en el navegador, con los datos de prueba del informe EVA 2.
@@ -172,6 +174,35 @@ const conflicto = () =>
 const faltanCampos = () => new ErrorApi('ERR-03', 'Complete los campos obligatorios marcados.');
 const hoy = () => new Date().toISOString().slice(0, 10);
 const sumarDias = (dias: number) => new Date(Date.now() + dias * 86_400_000).toISOString().slice(0, 10);
+
+// Bitácora simulada: solo se agregan eventos, nunca se modifican ni se borran (como la tabla ledger real).
+const bitacora: EventoBitacora[] = [];
+function registrar(
+  tipo: string,
+  usuario: string | null,
+  datos: { justificacion?: string; ticket?: string; detalle?: Record<string, unknown>; operador?: string } = {},
+) {
+  const p = usuario ? buscar(usuario) : undefined;
+  bitacora.push({
+    id: bitacora.length + 1,
+    idOperacion: crypto.randomUUID(),
+    fechaUtc: new Date().toISOString(),
+    tipo,
+    operador: datos.operador ?? sesion?.usuario ?? null,
+    usuario: p?.usuario ?? usuario,
+    nombreColaborador: p?.nombre ?? null,
+    ticket: datos.ticket ?? null,
+    justificacion: datos.justificacion ?? null,
+    detalle: datos.detalle ?? {},
+    anulaA: null,
+    adjuntos: [],
+  });
+}
+for (const p of personas.filter((x) => x.cuenta === 'ACTIVA'))
+  registrar('CARGA_INICIAL', p.usuario, {
+    operador: 'SEED_RBAC',
+    justificacion: 'Migración inicial desde el sistema legado',
+  });
 
 /** Permisos efectivos = perfiles (en la versión de cada persona) + concesiones − retiros vigentes (MotorPermisos). */
 function permisosDe(p: Persona): PermisoEfectivo[] {
@@ -349,6 +380,10 @@ export const apiSimulada: Api = {
     p.cuenta = 'PENDIENTE_ACTIVACION';
     p.asignaciones.push({ idPerfil, version: ultima(perfiles.find((x) => x.id === idPerfil)!).version });
     p.marca++;
+    registrar('ACCESO_APROBADO', p.usuario, {
+      justificacion: 'Solicitud de acceso aprobada',
+      detalle: { idSolicitud: id, idPerfil, version: ultima(perfil).version },
+    });
     enviarEnlace(p.usuario, 'activar');
   },
 
@@ -412,6 +447,10 @@ export const apiSimulada: Api = {
     const nueva = { version: ultima(p).version + 1, permisos: cambio.permisos.map(clave) };
     p.versiones.push(nueva);
     p.marca++;
+    registrar('PERFIL_VERSIONADO', null, {
+      justificacion: cambio.motivo.trim(),
+      detalle: { idPerfil: id, version: nueva.version, aplicarA: cambio.aplicarA },
+    });
     for (const x of personas) {
       for (const a of x.asignaciones) {
         if (a.idPerfil !== id) continue;
@@ -459,6 +498,7 @@ export const apiSimulada: Api = {
       throw new ErrorApi('ERR-06', 'El colaborador ya tiene ese perfil.');
     p.asignaciones.push({ idPerfil, version: ultima(perfil).version });
     p.marca++;
+    registrar('PERFIL_ASIGNADO', p.usuario, { detalle: { idPerfil, version: ultima(perfil).version } });
   },
 
   async quitarPerfil(usuario, idPerfil, marca) {
@@ -468,6 +508,7 @@ export const apiSimulada: Api = {
     if (marca !== String(p.marca)) throw conflicto();
     p.asignaciones = p.asignaciones.filter((a) => a.idPerfil !== idPerfil);
     p.marca++;
+    registrar('PERFIL_QUITADO', p.usuario, { detalle: { idPerfil } });
   },
 
   async darDeBaja(usuario, motivo, marca) {
@@ -479,6 +520,7 @@ export const apiSimulada: Api = {
     if (p.usuario === yo.usuario) throw new ErrorApi('ERR-09', 'No tiene permiso para realizar esta acción.', 403);
     p.estado = 'DESACTIVADO'; // baja inmediata: sin permisos efectivos desde ya (y se borra su copia en Redis)
     p.marca++;
+    registrar('BAJA_MANUAL', p.usuario, { justificacion: motivo.trim(), detalle: { origen: 'MANUAL' } });
   },
 
   async compararColaboradores(a, b) {
@@ -504,6 +546,11 @@ export const apiSimulada: Api = {
     for (const a of o.asignaciones)
       if (!d.asignaciones.some((x) => x.idPerfil === a.idPerfil)) d.asignaciones.push({ ...a });
     d.marca++;
+    registrar('PERFILES_CLONADOS', d.usuario, {
+      justificacion: motivo.trim(),
+      ticket: ticket.trim(),
+      detalle: { origen: o.usuario },
+    });
   },
 
   async listarExcepciones(estado) {
@@ -546,6 +593,11 @@ export const apiSimulada: Api = {
         bytes: a.size,
       })),
     });
+    registrar('EXCEPCION_SOLICITADA', p.usuario, {
+      justificacion: d.motivo.trim(),
+      ticket: d.ticket.trim(),
+      detalle: { idExcepcion: excepciones.length, tipo: d.tipo },
+    });
   },
 
   async aprobarExcepcion(id) {
@@ -553,10 +605,16 @@ export const apiSimulada: Api = {
     const yo = exigirAdmin();
     const e = excepciones.find((x) => x.id === id);
     if (!e || e.estado !== 'PENDIENTE') throw conflicto();
-    if (e.solicitadaPor === yo.usuario)
+    if (e.solicitadaPor === yo.usuario) {
+      registrar('INTENTO_AUTOAPROBACION', e.usuario, {
+        justificacion: 'Intentó resolver una excepción que él mismo pidió',
+        detalle: { idExcepcion: id },
+      });
       throw new ErrorApi('ERR-04', 'No puede aprobar una solicitud creada por usted.', 403);
+    }
     e.estado = 'APROBADA';
     buscar(e.usuario)!.marca++;
+    registrar('EXCEPCION_APROBADA', e.usuario, { detalle: { idExcepcion: id } });
   },
 
   async rechazarExcepcion(id, motivo) {
@@ -568,7 +626,35 @@ export const apiSimulada: Api = {
     if (e.solicitadaPor === yo.usuario)
       throw new ErrorApi('ERR-04', 'No puede aprobar una solicitud creada por usted.', 403);
     e.estado = 'RECHAZADA';
+    registrar('EXCEPCION_RECHAZADA', e.usuario, { justificacion: motivo.trim(), detalle: { idExcepcion: id } });
   },
+
+  async consultarBitacora(f) {
+    await espera();
+    exigirAdmin();
+    if (f.desde && f.hasta && f.hasta < f.desde)
+      throw new ErrorApi('ERR-03', 'La fecha hasta no puede ser anterior a la fecha desde.');
+    const usuario = f.usuario.trim().toLowerCase();
+    const ticket = f.ticket.trim();
+    const dia = (iso: string) => iso.slice(0, 10);
+    const lista = bitacora
+      .filter((e) => !usuario || e.usuario === usuario)
+      .filter((e) => !f.tipo || e.tipo === f.tipo)
+      .filter((e) => !ticket || e.ticket === ticket)
+      .filter((e) => !f.desde || dia(e.fechaUtc) >= f.desde)
+      .filter((e) => !f.hasta || dia(e.fechaUtc) <= f.hasta)
+      .slice()
+      .reverse();
+    const pagina = Math.max(1, f.pagina);
+    return {
+      total: lista.length,
+      pagina,
+      tamano: TAMANO_BITACORA,
+      eventos: lista.slice((pagina - 1) * TAMANO_BITACORA, pagina * TAMANO_BITACORA),
+    };
+  },
+
+  urlAdjunto: () => '#',
 
   buzonSimulado: () => buzon,
 };

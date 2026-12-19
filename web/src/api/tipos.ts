@@ -120,6 +120,51 @@ export interface NuevaExcepcion {
   adjuntos: File[];
 }
 
+/** Archivo de respaldo colgado de un evento de la bitácora (sin su contenido). */
+export interface AdjuntoEvento {
+  id: number;
+  nombre: string;
+  tipo: string;
+  bytes: number;
+}
+
+/** Un evento de la bitácora inmutable (rbac.evento_auditoria), como lo entrega GET /api/bitacora. */
+export interface EventoBitacora {
+  id: number;
+  idOperacion: string;
+  fechaUtc: string; // ISO 8601 en UTC
+  tipo: string;
+  operador: string | null;
+  usuario: string | null;
+  nombreColaborador: string | null;
+  ticket: string | null;
+  justificacion: string | null;
+  detalle: Record<string, unknown>;
+  anulaA: number | null;
+  adjuntos: AdjuntoEvento[];
+}
+
+/** Una página de la bitácora, con el total para paginar. */
+export interface PaginaBitacora {
+  total: number;
+  pagina: number;
+  tamano: number;
+  eventos: EventoBitacora[];
+}
+
+/** Eventos por página en la bitácora. */
+export const TAMANO_BITACORA = 25;
+
+/** Filtros de la bitácora (HU04). Todos opcionales; las fechas son AAAA-MM-DD. */
+export interface FiltroBitacora {
+  usuario: string;
+  tipo: string;
+  desde: string;
+  hasta: string;
+  ticket: string;
+  pagina: number;
+}
+
 /** Error de negocio con su código del catálogo ERR-01 a ERR-16 del informe. */
 export class ErrorApi extends Error {
   constructor(
@@ -174,6 +219,11 @@ export interface Api {
   solicitarExcepcion(datos: NuevaExcepcion): Promise<void>;
   aprobarExcepcion(id: number): Promise<void>;
   rechazarExcepcion(id: number, motivo: string): Promise<void>;
+
+  // Bitácora (HU04)
+  consultarBitacora(filtro: FiltroBitacora): Promise<PaginaBitacora>;
+  /** Dirección para descargar un adjunto de la bitácora (la sesión viaja en la cookie). */
+  urlAdjunto(id: number): string;
 
   /** Solo en modo simulado: correos enviados, para probar el enlace sin servidor de correo. */
   buzonSimulado?(): CorreoSimulado[];

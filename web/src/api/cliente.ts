@@ -5,6 +5,9 @@ import {
   Comparacion,
   ErrorApi,
   Excepcion,
+  FiltroBitacora,
+  PaginaBitacora,
+  TAMANO_BITACORA,
   Perfil,
   PerfilDetalle,
   PermisoEfectivo,
@@ -50,6 +53,17 @@ async function pedir<T>(metodo: string, ruta: string, cuerpo?: unknown): Promise
 }
 
 const u = encodeURIComponent;
+
+/** Arma la consulta de la bitácora sin los filtros vacíos. */
+function consultaBitacora(f: FiltroBitacora) {
+  const q = new URLSearchParams({ pagina: String(f.pagina), tamano: String(TAMANO_BITACORA) });
+  if (f.usuario.trim()) q.set('usuario', f.usuario.trim());
+  if (f.tipo) q.set('tipo', f.tipo);
+  if (f.desde) q.set('desde', f.desde);
+  if (f.hasta) q.set('hasta', f.hasta);
+  if (f.ticket.trim()) q.set('ticket', f.ticket.trim());
+  return q.toString();
+}
 
 export const apiReal: Api = {
   ingresar: (usuario, contrasena) => pedir<Sesion>('POST', '/api/auth/ingresar', { usuario, contrasena }),
@@ -97,4 +111,6 @@ export const apiReal: Api = {
   },
   aprobarExcepcion: (id) => pedir<void>('POST', `/api/excepciones/${id}/aprobar`),
   rechazarExcepcion: (id, motivo) => pedir<void>('POST', `/api/excepciones/${id}/rechazar`, { motivo }),
+  consultarBitacora: (f) => pedir<PaginaBitacora>('GET', `/api/bitacora?${consultaBitacora(f)}`),
+  urlAdjunto: (id) => `/api/bitacora/adjuntos/${id}`,
 };

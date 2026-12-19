@@ -230,8 +230,8 @@ Los mismos scripts sirven en servidores propios: un Linux Debian 12 o Ubuntu 24.
 | La API responde 500 y el Visor de eventos dice "Login failed for user 'msc_rbac_app'" | Se desplegó la Windows 2 antes que la 1, o cambió `SQL_APP_PASSWORD` | Desplegar de nuevo la Windows 1 (`-Instancia api1`) y después la 2 |
 | Error al descargar SQL Server Express | Cambió el enlace de Microsoft | Descargar "SQL Server Express 2025" a mano y dejar el instalador (`SQLEXPR_x64_ESN.exe` en Windows en español) en `C:\msc-rbac\sql` |
 
-## 9. Pendientes conocidos
+## 9. Correo
 
-- El envío de correos queda configurado: `Correo__Servidor` y `Correo__Puerto` apuntan a Mailpit en el Linux, y
-  `Portal__Url` (parámetro `-Portal`, por defecto `https://lcs-v2.alumnos.itlopez.com`) es la dirección con la que la
-  API arma los enlaces de activación y recuperación. Lo usará la API desde la T-12 (HU17).
+El envío de correos queda configurado: `Correo__Servidor` y `Correo__Puerto` apuntan a Mailpit en el Linux, y
+`Portal__Url` (parámetro `-Portal`, por defecto `https://lcs-v2.alumnos.itlopez.com`) es la dirección con la que la
+API arma los enlaces de activación y recuperación de contraseña. Los correos de prueba se leen en Mailpit.

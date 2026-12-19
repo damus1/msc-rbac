@@ -3,6 +3,7 @@ import { api, Sesion, usandoSimulada } from './api';
 import { Marco, Vista } from './componentes/Marco';
 import { alTerminarSesion } from './componentes/sesion';
 import { ActivarCuenta } from './paginas/ActivarCuenta';
+import { Bitacora } from './paginas/Bitacora';
 import { Colaboradores } from './paginas/Colaboradores';
 import { Comparar } from './paginas/Comparar';
 import { Excepciones } from './paginas/Excepciones';
@@ -145,6 +146,7 @@ export default function App() {
         {vista === 'comparar' && <Comparar />}
         {vista === 'perfiles' && <Perfiles />}
         {vista === 'excepciones' && <Excepciones sesion={sesion} />}
+        {vista === 'bitacora' && <Bitacora />}
         {vista === 'mis-permisos' && <MisPermisos />}
       </Marco>
     </>

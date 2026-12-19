@@ -5,7 +5,7 @@ using ErrorResponse = Msc.Rbac.Api.Features.Acceso.ErrorResponse;
 namespace Msc.Rbac.Api.Features.Directorio;
 
 /// <summary>
-/// POST /api/directorio-simulado/sincronizar — revisa el directorio ahora, sin esperar la vuelta de 5 minutos (T-13).
+/// POST /api/directorio-simulado/sincronizar — revisa el directorio ahora, sin esperar la revisión de cada 10 minutos (T-13).
 /// Para pruebas y demostración: solo Administrador TI y solo con DirectorioSimulado:Habilitado = true.
 /// </summary>
 public sealed class SincronizarDirectorioEndpoint(ServicioSincronizacion servicio, IConfiguration configuracion)
