@@ -13,7 +13,6 @@ export function Colaboradores() {
   const [texto, setTexto] = useState('');
   const [lista, setLista] = useState<ColaboradorResumen[] | null>(null);
   const [elegido, setElegido] = useState<string | null>(null);
-  const [aviso, setAviso] = useState<EstadoAviso | null>(null);
   const [errorCarga, setErrorCarga] = useState<unknown>(null);
 
   const buscar = useCallback(async (t: string) => {
@@ -41,7 +40,6 @@ export function Colaboradores() {
         <h1>Colaboradores</h1>
         <p className="mut">Busque a una persona para ver sus permisos, asignarle perfiles o darla de baja.</p>
       </header>
-      <Aviso aviso={aviso} />
       <section className="tarjeta">
         <form className="fila" onSubmit={enviar} role="search">
           <label className="crece">

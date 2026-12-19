@@ -10,7 +10,6 @@ import { ErrorDeCarga } from '../componentes/ErrorDeCarga';
 export function Perfiles() {
   const [lista, setLista] = useState<Perfil[] | null>(null);
   const [elegido, setElegido] = useState<number | null>(null);
-  const [aviso, setAviso] = useState<EstadoAviso | null>(null);
   const [errorCarga, setErrorCarga] = useState<unknown>(null);
 
   const cargar = useCallback(async () => {
@@ -35,7 +34,6 @@ export function Perfiles() {
           Cada perfil es un paquete de permisos de varias aplicaciones. Los cambios quedan versionados.
         </p>
       </header>
-      <Aviso aviso={aviso} />
       <section className="tarjeta">
         {errorCarga ? (
           <ErrorDeCarga que="los perfiles" error={errorCarga} onReintentar={() => void cargar()} />
