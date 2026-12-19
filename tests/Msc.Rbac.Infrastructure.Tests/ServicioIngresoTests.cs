@@ -42,7 +42,8 @@ public class ServicioIngresoTests
         var (quinto, _) = await servicio.IngresarAsync("rsalas", "mala", default);
         var (despues, _) = await servicio.IngresarAsync("rsalas", Clave, default);
 
-        Assert.Equal(ResultadoIngreso.Bloqueada, quinto);
+        // CP-43: los 5 intentos fallidos reciben el mismo mensaje (ERR-13); ERR-14 recién desde el 6.º
+        Assert.Equal(ResultadoIngreso.CredencialesInvalidas, quinto);
         Assert.Equal(ResultadoIngreso.Bloqueada, despues);
     }
 

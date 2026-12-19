@@ -7,7 +7,7 @@ const menu = (page: Page, texto: string) => page.getByRole('navigation').getByRo
 const exito = (page: Page) => page.getByRole('status');
 
 test.beforeEach(async ({ page }) => {
-  necesitaEnApiReal('datos conocidos (la prueba revoca accesos de Finanzas)');
+  necesitaEnApiReal('la prueba revoca accesos de Finanzas: se ejecuta con la API simulada');
   await abrirPortal(page);
   await ingresar(page, 'rsalas', CLAVE_PRUEBA);
 });

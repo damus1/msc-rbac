@@ -9,7 +9,7 @@ registrado. Los casos (CP-xx) y su criterio de aprobación están en el plan de 
 | Prueba | Cómo se ejecuta | Evidencia de cada ejecución |
 |---|---|---|
 | API (xUnit): reglas de la política, autorización por rol en todos los endpoints, caché y marca de versión | Automática en cada pull request y en cada cambio a main (job **Compilar y probar** del CI). En local: `dotnet test MscRbac.slnx` | Resumen del job en GitHub Actions (tabla por proyecto y por clase, y lista de las fallidas) y artefacto **informe-pruebas-api** con el informe y los `.trx`. Lo arma `scripts/resumen-pruebas.py` |
-| Portal de punta a punta (Playwright, Edge 1366 × 768): Hito 1 y Hito 2 | `scripts\probar-web.cmd https://lcs-v2.alumnos.itlopez.com` | Informe HTML en `web/informe-pruebas/index.html`, con cada paso y la captura de los que fallan |
+| Portal de punta a punta (Playwright, Edge 1366 × 768): 28 casos de Hito 1, Hito 2, bitácora, perfiles y departamentos, y recertificación | Con la API simulada: `scripts\probar-web.cmd` (corren los 28). Contra los servidores: `scripts\probar-web.cmd https://lcs-v2.alumnos.itlopez.com` (corren los del Hito 1; los que cambian datos conocidos se saltan y el informe dice por qué) | Informe HTML en `web/informe-pruebas/index.html`, con cada paso y la captura de los que fallan |
 | Carga (k6, T-25): RD-01 a RD-04 | En el servidor Linux, según [`tests/carga/LEEME.md`](../../tests/carga/LEEME.md) | Resumen JSON de k6 por escenario en el servidor (carpeta de resultados de `tests/carga`) |
 | Permisos del usuario de la API en SQL Server (RI-06, CP-38) | En la Windows 1, desde `C:\msc-rbac\codigo\tests\carga`: `.\ejecutar-sql.ps1 ..\..\database\pruebas\permisos_usuario_app.sql` | Tabla con cada permiso (esperado, obtenido, OK o FALLA) y el mensaje final `OK: msc_rbac_app tiene solo los permisos que la API necesita.` |
 
@@ -37,6 +37,10 @@ Los datos sintéticos de la prueba se borraron después con `database/pruebas/bo
 | Escritura real con `msc_rbac_app` | 16 bajas manuales de cuentas de prueba por la API, todas con respuesta 204 |
 
 ### API y portal
+
+Pruebas de punta a punta con la API simulada, 19-12-2026: **28 de 28 aprobadas** (Hito 1: 11, Hito 2: 8, bitácora: 3,
+perfiles y departamentos: 5, recertificación: 1). Los casos del plan de pruebas y su estado contra los servidores están
+en [`PRUEBAS-HITO1.md`](PRUEBAS-HITO1.md).
 
 El resultado de las pruebas de la API de cada versión es el del CI de su pull request: abrir **Actions → CI → la
 ejecución → Compilar y probar** y ver el resumen, o descargar el artefacto **informe-pruebas-api**.

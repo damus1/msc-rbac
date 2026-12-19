@@ -1,12 +1,14 @@
 using System.Security.Claims;
 using FastEndpoints;
+using Msc.Rbac.Infrastructure.Bitacora;
 using Msc.Rbac.Infrastructure.Solicitudes;
 using ErrorResponse = Msc.Rbac.Api.Features.Acceso.ErrorResponse;
 
 namespace Msc.Rbac.Api.Features.Solicitudes;
 
 /// <summary>POST /api/solicitudes-acceso/{id}/rechazar: el Admin TI rechaza una solicitud (HU16).</summary>
-public sealed class RechazarSolicitudEndpoint(RepositorioSolicitudes repositorio) : EndpointWithoutRequest
+public sealed class RechazarSolicitudEndpoint(RepositorioSolicitudes repositorio, RegistroSeguridad seguridad)
+    : EndpointWithoutRequest
 {
     public override void Configure()
     {
@@ -29,6 +31,9 @@ public sealed class RechazarSolicitudEndpoint(RepositorioSolicitudes repositorio
                 return;
 
             case ResultadoResolucion.MismaPersona:
+                // Separación de funciones (RI-03, CP-34): el intento queda en la bitácora como ACCESO_DENEGADO
+                await seguridad.AccesoDenegadoAsync(User.FindFirstValue(ClaimTypes.Name)!, HttpContext.Request.Method,
+                    HttpContext.Request.Path.Value ?? "", "Intentó resolver una solicitud de acceso que él mismo creó", ct);
                 await Send.ResultAsync(Results.Json(new ErrorResponse("ERR-04",
                     "No puede resolver una solicitud que usted mismo creó."), statusCode: 403));
                 return;

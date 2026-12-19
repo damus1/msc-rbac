@@ -10,6 +10,7 @@ servidores del profesor está en el manual de despliegue (`docs/DESPLIEGUE.md`).
 | .NET SDK | 10 | Compilar y ejecutar la API |
 | Docker Desktop | Reciente | SQL Server, Redis y el buzón de correo de prueba |
 | Git | Reciente | Obtener el código |
+| Node.js | LTS (22) | Portal React y pruebas de punta a punta |
 
 Comprobar en PowerShell:
 

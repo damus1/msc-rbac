@@ -32,15 +32,13 @@ public sealed class ServicioIngreso(IRepositorioCuentas cuentas)
         if (cuenta.BloqueadaHasta > DateTime.UtcNow)
             return (ResultadoIngreso.Bloqueada, null);
 
-        //3. Si la contraseña es inválida, se registra el fallo y no se dice cuál de los dos datos es inválido
+        //3. Si la contraseña es inválida, se registra el fallo (al 5.º la cuenta queda bloqueada 15 minutos) y la
+        //   respuesta es siempre la misma (ERR-13). ERR-14 aparece recién en el intento siguiente (CP-43).
         var verificacion = hasher.VerifyHashedPassword(cuenta, cuenta.HashContrasena, contrasena);
         if (verificacion == PasswordVerificationResult.Failed)
         {
             await cuentas.RegistrarFalloAsync(cuenta.IdCuenta, ct);
-            return cuenta.IntentosFallidos + 1 >=5
-                ? (ResultadoIngreso.Bloqueada, null)
-                : (ResultadoIngreso.CredencialesInvalidas, null);
-
+            return (ResultadoIngreso.CredencialesInvalidas, null);
         }
 
         //4. Si la contraseña es correcta, se devuelve la cuenta

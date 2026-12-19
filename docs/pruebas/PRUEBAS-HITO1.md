@@ -19,7 +19,9 @@ Datos de prueba: `rsalas` y `ctorres` (Administrador TI), `lrojas`, `mgarcia`, `
 prueba es la de desarrollo (`web/src/api/simulado.ts`); en los servidores es otra, que está solo en
 `/etc/msc-rbac/secretos.env` (`CLAVE_CUENTAS_PRUEBA`) y las pruebas automáticas la piden como `PRUEBAS_CLAVE`. En modo simulado, además, `nuevo01` reemplaza a `lrojas` como persona sin cuenta.
 
-**Estado:** ✅ aprobado · 🟡 aprobado en modo simulado, falta repetirlo con la API real · ⏳ pendiente (necesita la API o el proceso de AD) · ❌ fallido
+**Estado:** ✅ aprobado · 🟡 aprobado en modo simulado, falta repetirlo con la API real · 🔧 construido (y, cuando se indica, cubierto por las pruebas de la API de `dotnet test`), falta ejecutarlo contra los servidores · ⏳ pendiente · ❌ fallido
+
+Última revisión de los estados: 19-12-2026. Ningún caso pasa a ✅ sin ejecutarlo; el resultado de cada ejecución va en el registro del final.
 
 ## Casos
 
@@ -29,20 +31,20 @@ prueba es la de desarrollo (`web/src/api/simulado.ts`); en los servidores es otr
 | CP-02 | HU16 | rsalas aprueba con "Operador de muelle": cuenta PENDIENTE_ACTIVACION, perfil asignado, correo con enlace | Sí | ✅ | Correo en Mailpit; evento `ACCESO_APROBADO` en `rbac.evento_auditoria` |
 | CP-03 | HU17 | El enlace crea la contraseña y la cuenta queda ACTIVA | Sí | ✅ | En `rbac.cuenta` solo hay un hash (no la contraseña) |
 | CP-04 | HU13 | lrojas llega a "Mis permisos" y rsalas a la administración | Sí | ✅ | — |
-| CP-05 | HU12 | nuevo01 aparece en AD → se crea el colaborador sin cuenta ni permisos | No | ⏳ | Fila en `rbac.colaborador` y en `rbac.ejecucion_sincronizacion` |
-| CP-06 | HU12 | Quitar a lrojas de AD → DESACTIVADA y 0 permisos en ≤ 10 min | No | ⏳ | Con la integración por eventos (D-12) debe ser inmediato; evento `BAJA_AUTOMATICA` |
+| CP-05 | HU12 | nuevo01 aparece en AD → se crea el colaborador sin cuenta ni permisos | No | 🔧 | Construido en T-13 (`ServicioSincronizacion`, prueba `Alta_nueva_sin_ausentes_no_da_de_baja_a_nadie`). Con la API real: Fila en `rbac.colaborador` y en `rbac.ejecucion_sincronizacion` |
+| CP-06 | HU12 | Quitar a lrojas de AD → DESACTIVADA y 0 permisos: al instante con el aviso del directorio, o en ≤ 10 min con la revisión periódica | No | 🔧 | Construido en T-13 (prueba `Quien_ya_no_esta_en_el_directorio_se_da_de_baja_y_se_cierran_sus_sesiones`). Evento `BAJA_POR_DIRECTORIO` |
 | CP-15 | HU14 | "Mis permisos" lista los permisos con su origen y sin botones para modificar | Sí | 🟡 | — |
 | CP-19 | HU18 | "Olvidé mi contraseña": la nueva funciona y la anterior no | Sí | ✅ | Correo de recuperación en Mailpit |
 | CP-26 | HU15 | `noexiste` no puede pedir acceso (ERR-01) | Sí | ✅ | No se crea fila en `rbac.solicitud_acceso` |
-| CP-31 | HU12 | AD devuelve solo 40 de 100 activos → el freno evita bajas masivas | No | ⏳ | Ejecución registrada como frenada; aviso a TI |
+| CP-31 | HU12 | AD devuelve solo 40 de 100 activos → el freno evita bajas masivas | No | 🔧 | Pruebas `CP31_si_el_directorio_devuelve_40_de_100_no_se_da_de_baja_a_nadie` y `Freno_de_seguridad`. Con la API real: Ejecución registrada como frenada; aviso a TI |
 | CP-33 | HU17 | Contraseñas débiles → ERR-16 (con el usuario, corta, solo números) | Sí | ✅ | — |
-| CP-34 | HU16 | Quien creó la solicitud no puede aprobarla (403, ERR-04), ni por pantalla ni por API | No | ⏳ | Llamada directa a `POST /api/solicitudes-acceso/{id}/aprobar`; evento `ACCESO_DENEGADO` |
-| CP-43 | HU13 | 5 intentos fallidos con el mismo mensaje → ERR-14 | Sí | ❌ | La API se adelanta: ERR-14 en el 5.º intento (11-12, pendiente de ajuste). 5 eventos `LOGIN_FALLIDO`; desbloqueo a los 15 minutos |
+| CP-34 | HU16 | Quien creó la solicitud no puede aprobarla (403, ERR-04), ni por pantalla ni por API | No | 🔧 | El intento queda como `ACCESO_DENEGADO` desde el 19-12. Con la API real: Llamada directa a `POST /api/solicitudes-acceso/{id}/aprobar`; evento `ACCESO_DENEGADO` |
+| CP-43 | HU13 | 5 intentos fallidos con el mismo mensaje (ERR-13) → ERR-14 desde el 6.º | Sí | 🔧 | Falló el 11-12 (la API daba ERR-14 en el 5.º). Corregido el 19-12 en `ServicioIngreso` (prueba `Cinco_fallos_bloquean_la_cuenta…`); falta repetirlo con la API real. 5 eventos `LOGIN_FALLIDO`; desbloqueo a los 15 minutos |
 | CP-44 | HU17 | Enlace usado o reemplazado → ERR-15; el nuevo sirve una sola vez | Sí | ✅ | Enlace vencido: cambiar `expira_en` en `rbac.enlace_un_uso` y abrirlo |
-| CP-45 | HU17 | Cambiar la contraseña cierra la sesión abierta en otro navegador | No | ⏳ | Dos navegadores con la misma cuenta |
+| CP-45 | HU17 | Cambiar la contraseña cierra la sesión abierta en otro navegador | No | 🔧 | Construido (`CambiarContrasenaEndpoint` y `ValidadorSesion`, pruebas `Sesion_iniciada_antes_de_la_baja_se_cierra` y siguientes). Con la API real: Dos navegadores con la misma cuenta |
 | CP-46 | HU13 | La contraseña no aparece en la base, la bitácora, los registros ni los correos | No | ⏳ | Buscar `C0ntraseña-Prueba!` en todo |
-| CP-47 | HU13 | La sesión termina a los 15 min sin uso y a las 8 h en total | No | ⏳ | Configurar tiempos cortos solo para la prueba |
-| CP-48 | — | Un PR con una contraseña en el código hace fallar el pipeline | No | ⏳ | Rama de prueba con una cadena de conexión con `Password=`; gitleaks debe fallar |
+| CP-47 | HU13 | La sesión termina a los 15 min sin uso y a las 8 h en total | No | 🔧 | Construido el 19-12 (cookie de 15 min deslizante y máximo de 8 h desde el ingreso, en `Program.cs`). Antes duraba 30 min sin máximo. Con la API real: Configurar tiempos cortos solo para la prueba |
+| CP-48 | — | Un PR con una contraseña en el código hace fallar el pipeline | No | 🔧 | El job "Buscar secretos en el código" (gitleaks) corre en cada PR. Para probarlo: Rama de prueba con una cadena de conexión con `Password=`; gitleaks debe fallar |
 | CP-49 | HU18 | Recuperar responde igual para `lrojas` y `noexiste`; solo lrojas recibe correo | Sí | ✅ | Revisar Mailpit: un solo correo |
 | CP-51 | HU16 | Con el servidor de correo detenido, la aprobación se confirma y el enlace llega al reintentar | No | ⏳ | `docker compose stop correo`, aprobar, `docker compose start correo` |
 
@@ -65,7 +67,8 @@ Pruebas adicionales automáticas (casos de borde del informe):
 
 "Pedir acceso → otro aprueba → crear la contraseña → entrar; un enlace vencido no sirve; si AD deja de
 traer a alguien, se desactiva solo." Los dos primeros puntos están cubiertos por CP-01 a CP-04 y CP-44.
-El tercero (CP-06) depende de la sincronización con AD (T-13) y de la integración por eventos.
+El tercero (CP-06) quedó construido con la sincronización con AD y el aviso simulado del directorio (T-13, #35);
+falta ejecutarlo contra los servidores y anotar el resultado en el registro.
 
 **Bloqueo encontrado con la API real (09-12-2026), resuelto el 10-12:** `POST /api/solicitudes-acceso` exigía que la
 persona ya estuviera en `rbac.colaborador` y `nuevo01` solo estaba en el directorio. Con el alta desde el directorio

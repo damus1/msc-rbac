@@ -46,7 +46,7 @@ function portada() {
       rows: [new TableRow({ children: [
         rol('Colaborador', 'Ingresar, crear su contraseña, consultar sus permisos y cambiar su contraseña.', 'CAPÍTULO 2  →'),
         L.celda(new Paragraph({ children: [] }), { w: 153 }),
-        rol('Administrador TI', 'Aprobar accesos, asignar perfiles, comparar y clonar, manejar excepciones y dar de baja.', 'CAPÍTULOS 2 Y 3  →'),
+        rol('Administrador TI', 'Aprobar accesos, mantener perfiles y departamentos, manejar excepciones, dar de baja, recertificar y revisar la bitácora.', 'CAPÍTULOS 2 Y 3  →'),
       ] })],
     }),
     new Paragraph({ children: [], spacing: { after: 900 } }),
@@ -87,7 +87,7 @@ function cuerpo() {
   add(h2('1.2', 'Roles y qué leer'));
   add(tabla(['Rol', 'Qué puede hacer', 'Lea'], [
     ['Colaborador', 'Cualquier persona de MSC. Ve sus propios permisos y cambia su contraseña.', 'Capítulo 2'],
-    ['Administrador TI', 'Aprueba accesos, asigna perfiles, maneja excepciones y da de baja.', 'Capítulos 2 y 3'],
+    ['Administrador TI', 'Aprueba accesos, asigna y mantiene perfiles y departamentos, maneja excepciones, da de baja, recertifica accesos y consulta la bitácora.', 'Capítulos 2 y 3'],
     ['Aplicación satélite', 'Equipo que opera una de las 37 aplicaciones de MSC. Su aplicación consulta los permisos de cada persona; no entra al portal.', 'Capítulo 4'],
   ], [2200, ANCHO - 2200 - 1800, 1800], { colFuerte: 0 }));
   add(espacio());
@@ -120,10 +120,10 @@ function cuerpo() {
     ['C', '**Tengo un enlace para crear mi contraseña**', 'Escribir a mano el código del correo, si el enlace no abre.'],
     ['D', '**Mi enlace venció: pedir otro**', 'Recibir un enlace nuevo de activación; el anterior deja de servir (procedimiento 2.4).'],
   ]);
-  add(aviso('resultado', 'Se abre el portal con el menú de su rol: el Colaborador ve **Mis permisos**; el Administrador TI ve además **Solicitudes de acceso**, **Colaboradores**, **Comparar y clonar**, **Perfiles** y **Excepciones**.'));
+  add(aviso('resultado', 'Se abre el portal con el menú de su rol: el Colaborador ve **Mis permisos**; el Administrador TI ve además **Solicitudes de acceso**, **Colaboradores**, **Comparar y clonar**, **Perfiles**, **Departamentos**, **Excepciones**, **Recertificación** y **Bitácora**.'));
   add(aviso('atencion', ['Después de **5 intentos fallidos** la cuenta queda bloqueada **15 minutos**. Si olvidó la contraseña, use **Olvidé mi contraseña** en vez de seguir probando.',
     'Por seguridad, el mensaje es siempre el mismo ("Usuario o contraseña incorrectos"), sin indicar cuál de los dos está mal.'], 'Seguridad'));
-  add(aviso('info', 'La sesión se cierra sola después de **30 minutos sin uso**. Al terminar, presione **Cerrar sesión** (abajo en el menú), sobre todo en equipos compartidos.', 'Cerrar sesión'));
+  add(aviso('info', 'La sesión se cierra sola después de **15 minutos sin uso** y dura como máximo **8 horas** (un turno), aunque se siga usando. Al terminar, presione **Cerrar sesión** (abajo en el menú), sobre todo en equipos compartidos.', 'Cerrar sesión'));
   errores(['ERR-13', 'ERR-14', 'ERR-12']);
 
   proc('2.2', 'Pedir acceso por primera vez y crear la contraseña', { rol: ['Colaborador'], objetivo: 'Obtener una cuenta del portal. Después entra con su usuario y contraseña, sin volver a pasar por TI.', requisitos: 'Existir en el directorio de la empresa (Active Directory). Un Administrador TI debe aprobar la solicitud.' });
@@ -243,10 +243,11 @@ function cuerpo() {
   add(paso(2, 'Elija la **Referencia** (la persona cuyos accesos se copian) y el **Destino**.'));
   add(paso(3, 'Presione **Comparar**.'));
   add(paso(4, 'Revise las filas **destacadas**: son las diferencias entre ambos.'));
-  add(paso(5, 'Escriba el **motivo** y el **ticket**.'));
-  add(paso(6, 'Presione **Clonar perfiles**.', { keepNext: true }));
+  add(paso(5, 'En **Perfiles que se copian** quedan marcados todos los perfiles de la referencia. Desmarque los que no corresponden; si el destino ya tiene alguno, se indica al lado.'));
+  add(paso(6, 'Escriba el **motivo** y el **ticket**.'));
+  add(paso(7, 'Presione **Clonar perfiles**.', { keepNext: true }));
   fig('u-comparar', 'Comparar y clonar.');
-  add(aviso('info', 'Se copian los **perfiles** de la referencia. **Las excepciones nunca se copian**, porque son personales y temporales.'));
+  add(aviso('info', 'Se copian solo los **perfiles marcados**. **Las excepciones nunca se copian**, porque son personales y temporales.'));
   resultado('"Se copiaron los perfiles de [referencia] a [destino]. Las excepciones no se copian."');
   errores(['ERR-02', 'ERR-03', 'ERR-07']);
 
@@ -283,6 +284,45 @@ function cuerpo() {
   resultado(['"Excepción aprobada: vigente hasta el [fecha]." El permiso rige de inmediato y **se quita solo** en la fecha de término.', 'Si rechaza: "Excepción rechazada."']);
   errores(['ERR-03', 'ERR-04', 'ERR-05']);
 
+  proc('3.8', 'Crear un perfil', { rol: ['Administrador TI'], objetivo: 'Crear el paquete de permisos de un cargo nuevo. Queda en la versión 1 y ya se puede asignar.', requisitos: 'El departamento del perfil debe estar activo (procedimiento 3.10).' });
+  add(paso(1, 'Menú **Perfiles** → **Nuevo perfil**.'));
+  add(paso(2, 'Escriba el **nombre** y elija el **departamento**. El nombre no se puede repetir dentro del departamento.'));
+  add(paso(3, 'Marque al menos un **permiso** de las aplicaciones.'));
+  add(paso(4, 'Escriba el **motivo** y presione **Crear perfil**.'));
+  resultado('"Se creó el perfil [nombre] (versión 1). Ya se puede asignar."');
+  errores(['ERR-03', 'ERR-06']);
+
+  proc('3.9', 'Desactivar o activar un perfil', { rol: ['Administrador TI'], objetivo: 'Dejar de usar un perfil sin perder su historia. Un perfil nunca se borra.', requisitos: 'Para desactivarlo, que **nadie** lo tenga asignado.' });
+  add(paso(1, 'Menú **Perfiles** → **Editar** en el perfil.'));
+  add(paso(2, 'En **Desactivar el perfil**, escriba el **motivo** y presione **Desactivar perfil**. Si alguien lo tiene asignado, la pantalla lo indica: quíteselo o asígnele otro perfil primero (procedimiento 3.2).'));
+  add(paso(3, 'Para volver a usarlo, presione **Ver** en el perfil desactivado y luego **Activar perfil**.'));
+  resultado(['"El perfil [nombre] quedó desactivado: ya no se puede asignar. Su historia se conserva."', '"El perfil [nombre] está vigente otra vez y se puede asignar."']);
+  errores(['ERR-03', 'ERR-05', 'ERR-06']);
+
+  proc('3.10', 'Mantener los departamentos', { rol: ['Administrador TI'], objetivo: 'Crear, renombrar, desactivar o activar los departamentos que organizan los perfiles. Un departamento nunca se borra.' });
+  add(paso(1, 'Menú **Departamentos**.'));
+  add(paso(2, '**Crear:** escriba el nombre y presione **Crear departamento**. No se puede repetir un nombre.'));
+  add(paso(3, '**Cambiar nombre:** presione **Cambiar nombre**, escriba el nuevo y presione **Guardar nombre**.'));
+  add(paso(4, '**Desactivar:** presione **Desactivar**, escriba el motivo y presione **Confirmar**. Solo se puede si el departamento no tiene perfiles vigentes; si los tiene, la pantalla lo indica.'));
+  resultado(['"Se creó el departamento [nombre]."', '"El departamento [nombre] quedó desactivado."']);
+  errores(['ERR-03', 'ERR-06']);
+
+  proc('3.11', 'Recertificar los accesos de un departamento', { rol: ['Administrador TI'], objetivo: 'Revisar cada cierto tiempo si los accesos de un departamento siguen correspondiendo, y dejar la evidencia.' });
+  add(paso(1, 'Menú **Recertificación**. Elija el **departamento a revisar** y presione **Abrir campaña**. La campaña toma los accesos vigentes de sus personas activas: perfiles, excepciones vigentes y permisos migrados del sistema anterior.'));
+  add(paso(2, 'En cada acceso, presione **Confirmar** si sigue correspondiendo.'));
+  add(paso(3, 'Si ya no corresponde, presione **Revocar**, escriba el **motivo** y presione **Confirmar revocación**. El acceso se quita **al instante**.'));
+  add(paso(4, 'Con todos los accesos revisados, presione **Cerrar campaña**.'));
+  add(aviso('info', ['Un departamento tiene **una sola campaña abierta** a la vez.', 'Cada decisión es definitiva y queda en la bitácora. La campaña cerrada es de **solo lectura**: queda como evidencia de quién decidió qué y por qué.']));
+  resultado(['"Se abrió la campaña de [departamento] con [n] accesos para revisar."', '"La campaña quedó cerrada como evidencia."']);
+  errores(['ERR-03', 'ERR-05', 'ERR-06']);
+
+  proc('3.12', 'Consultar la bitácora', { rol: ['Administrador TI'], objetivo: 'Ver quién cambió qué acceso, cuándo, a quién y por qué. Nadie puede modificar ni borrar la bitácora.' });
+  add(paso(1, 'Menú **Bitácora**. Los eventos aparecen del más nuevo al más antiguo, 25 por página.'));
+  add(paso(2, 'Filtre por **colaborador**, **tipo de evento**, **fechas** (desde y hasta) o **ticket**, y presione **Buscar**. **Limpiar filtros** vuelve a mostrar todo.'));
+  add(paso(3, '**Ver detalle** muestra los datos del evento y sus adjuntos, que se pueden descargar.'));
+  add(aviso('info', 'También quedan los eventos de seguridad: cada **ingreso fallido** (nunca la contraseña) y cada **acceso denegado**, es decir, cada intento de hacer algo que el rol no permite.'));
+  errores(['ERR-03']);
+
   // 4 ─────────────────────────────────────────────
   add(h1('4', 'Consulta de permisos para las aplicaciones', { intro: 'Para los equipos que operan las aplicaciones satélite (HU05). La aplicación pregunta qué puede hacer una persona y el sistema responde en milisegundos, sin pasar por el portal.' }));
   proc('4.1', 'Consultar los permisos de una persona desde una aplicación', { rol: ['Aplicación satélite'], objetivo: 'Saber, desde su aplicación, qué perfiles tiene una persona en ella antes de mostrarle las opciones de menú.', requisitos: 'El **código de la aplicación** y su **clave**, entregados por TI. La clave se guarda como secreto de la aplicación, nunca en el código.' });
@@ -310,7 +350,7 @@ function cuerpo() {
   add(h2('5.1', 'Qué ve cada rol cuando algo falla', { before: 0 }));
   add(p('Cada pantalla muestra su propio recuadro rojo cuando no puede cargar su información: dice **qué** no se pudo cargar (por ejemplo, "No se pudo cargar sus permisos"), **por qué**, **qué hacer** y, cuando lo hay, el **código para TI**. La pantalla nunca queda en "Cargando…" ni muestra una lista vacía como si no hubiera datos.'));
   add(tabla(['Qué pasó', 'Colaborador', 'Administrador TI', 'Botón en el recuadro'], [
-    ['No hay conexión con el servidor', 'En **Mis permisos**: "No se pudo cargar sus permisos. No hay conexión con el servidor."', 'En la pantalla que estaba usando (Solicitudes, Colaboradores, Perfiles, Comparar y clonar, Excepciones), con el mismo texto', '**Reintentar**'],
+    ['No hay conexión con el servidor', 'En **Mis permisos**: "No se pudo cargar sus permisos. No hay conexión con el servidor."', 'En la pantalla que estaba usando (Solicitudes, Colaboradores, Comparar y clonar, Perfiles, Departamentos, Excepciones, Recertificación, Bitácora), con el mismo texto', '**Reintentar**'],
     ['Su sesión terminó (venció o la cuenta fue dada de baja)', 'Vuelve a la pantalla de ingreso con el aviso "Su sesión terminó. Ingrese nuevamente para continuar."', 'Igual que el Colaborador; lo que no alcanzó a guardar debe repetirlo', '**Ingresar de nuevo**'],
     ['La cuenta no tiene el permiso', 'No ve las pantallas de administración en el menú', 'Si su rol cambió mientras trabajaba: "Su cuenta no tiene permiso para ver esta información."', 'Ninguno: pida el acceso a TI con un ticket'],
     ['Lo que abrió ya no existe', '—', 'Al abrir la ficha de un colaborador o un perfil que otro administrador cambió: "Lo que busca ya no existe o fue cambiado por otra persona."', '**Reintentar** o volver a la lista'],

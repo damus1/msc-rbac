@@ -232,8 +232,10 @@ function usarEnlace(token: string, tipo: CorreoSimulado['tipo'], contrasena: str
 const buscar = (u: string) => personas.find((p) => p.usuario === u.trim().toLowerCase());
 const exigirAdmin = () => {
   if (!sesion) throw new ErrorApi('HTTP-401', 'Su sesión terminó. Ingrese nuevamente.', 401);
-  if (sesion.rol !== 'ADMINISTRADOR_TI')
+  if (sesion.rol !== 'ADMINISTRADOR_TI') {
+    registrar('ACCESO_DENEGADO', sesion.usuario, { justificacion: 'Su rol no permite esta acción' });
     throw new ErrorApi('ERR-09', 'No tiene permiso para realizar esta acción.', 403);
+  }
   return sesion;
 };
 const exigirSesion = () => {
@@ -378,6 +380,11 @@ export const apiSimulada: Api = {
       p?.cuenta === 'ACTIVA' && p.estado === 'ACTIVO' && (contrasena === CONTRASENA_PRUEBA || contrasena === p.clave);
     if (!p || !correcta) {
       intentos[clave] = (intentos[clave] ?? 0) + 1;
+      if (p?.cuenta === 'ACTIVA')
+        registrar('LOGIN_FALLIDO', p.usuario, {
+          operador: p.usuario,
+          detalle: { intento: intentos[clave], bloqueada: intentos[clave] >= 5 },
+        });
       throw new ErrorApi('ERR-13', 'Usuario o contraseña incorrectos.', 401); // mismo mensaje siempre (no enumeración)
     }
     intentos[clave] = 0;

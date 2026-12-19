@@ -7,7 +7,7 @@ const menu = (page: Page, texto: string) => page.getByRole('navigation').getByRo
 const eventos = (page: Page) => page.getByRole('region', { name: 'Eventos de la bitácora' });
 
 test.beforeEach(async ({ page }) => {
-  necesitaEnApiReal('datos conocidos en la bitácora del servidor (la prueba da de baja a jperez)');
+  necesitaEnApiReal('la prueba da de baja a jperez: se ejecuta con la API simulada');
   await abrirPortal(page);
 });
 

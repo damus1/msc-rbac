@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using FastEndpoints;
 using Msc.Rbac.Infrastructure.Enlaces;
+using Msc.Rbac.Infrastructure.Bitacora;
 using Msc.Rbac.Infrastructure.Solicitudes;
 using ErrorResponse = Msc.Rbac.Api.Features.Acceso.ErrorResponse;
 
@@ -10,7 +11,8 @@ public sealed record AprobarSolicitudRequest(int IdPerfil);
 
 /// <summary>POST /api/solicitudes-acceso/{id}/aprobar: el Admin TI aprueba y elige el perfil inicial (HU16).</summary>
 public sealed class AprobarSolicitudEndpoint(
-    RepositorioSolicitudes repositorio, ServicioEnlaces enlaces, ILogger<AprobarSolicitudEndpoint> log)
+    RepositorioSolicitudes repositorio, ServicioEnlaces enlaces, RegistroSeguridad seguridad,
+    ILogger<AprobarSolicitudEndpoint> log)
     : Endpoint<AprobarSolicitudRequest>
 {
     public override void Configure()
@@ -35,6 +37,9 @@ public sealed class AprobarSolicitudEndpoint(
                 return;
 
             case ResultadoResolucion.MismaPersona:
+                // Separación de funciones (RI-03, CP-34): el intento queda en la bitácora como ACCESO_DENEGADO
+                await seguridad.AccesoDenegadoAsync(User.FindFirstValue(ClaimTypes.Name)!, HttpContext.Request.Method,
+                    HttpContext.Request.Path.Value ?? "", "Intentó resolver una solicitud de acceso que él mismo creó", ct);
                 await Send.ResultAsync(Results.Json(new ErrorResponse("ERR-04",
                     "No puede resolver una solicitud que usted mismo creó."), statusCode: 403));
                 return;

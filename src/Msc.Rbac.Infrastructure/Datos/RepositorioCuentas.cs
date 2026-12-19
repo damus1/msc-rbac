@@ -62,8 +62,13 @@ public sealed class RepositorioCuentas(FabricaConexiones conexiones) : IReposito
             UPDATE rbac.cuenta
             SET intentos_fallidos = intentos_fallidos + 1,
                 bloqueada_hasta = CASE WHEN intentos_fallidos + 1 >= 5 THEN DATEADD(MINUTE, 15, SYSUTCDATETIME()) ELSE bloqueada_hasta END
-            
-            WHERE id_cuenta = @id
+            WHERE id_cuenta = @id;
+
+            -- Evento de seguridad (informe EVA 2, sección 9.2): cada intento fallido queda en la bitácora, nunca la contraseña
+            INSERT rbac.evento_auditoria (id_operacion, tipo_evento, id_operador, id_colaborador, justificacion, detalle)
+            SELECT NEWID(), 'LOGIN_FALLIDO', c.nombre_usuario, c.id_colaborador, NULL,
+                   CONCAT(N'{"intento":', c.intentos_fallidos, N',"bloqueada":', IIF(c.intentos_fallidos >= 5, N'true', N'false'), N'}')
+            FROM rbac.cuenta c WHERE c.id_cuenta = @id;
             """;
 
         await using var cn = conexiones.Crear();

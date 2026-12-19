@@ -11,6 +11,16 @@ public sealed record IngresarRequest(string Usuario, string Contrasena);
 public sealed record SesionResponse(string Usuario, string Nombre, string Rol);
 public sealed record ErrorResponse(string Codigo, string Mensaje);
 
+/// <summary>Datos de la sesión del portal (informe EVA 2, sección 9.3).</summary>
+public static class ClavesSesion
+{
+    /// <summary>Claim con el momento del ingreso (segundos Unix, UTC): de ahí se cuenta la duración máxima.</summary>
+    public const string Inicio = "msc:inicio";
+
+    /// <summary>Una sesión dura como máximo un turno, aunque se siga usando.</summary>
+    public static readonly TimeSpan DuracionMaxima = TimeSpan.FromHours(8);
+}
+
 /// <summary>POST /api/auth/ingresar: revisa usuario y contraseña y crea la sesión.</summary>
 public sealed class IngresarEndpoint(ServicioIngreso servicio) : Endpoint<IngresarRequest, SesionResponse>
 {
@@ -42,6 +52,7 @@ public sealed class IngresarEndpoint(ServicioIngreso servicio) : Endpoint<Ingres
                 new Claim(ClaimTypes.Name, cuenta.Usuario),
                 new Claim(ClaimTypes.GivenName, cuenta.Nombre),
                 new Claim(ClaimTypes.Role, cuenta.Rol),
+                new Claim(ClavesSesion.Inicio, DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString()),
             ], CookieAuthenticationDefaults.AuthenticationScheme);
 
             await HttpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, new ClaimsPrincipal(datos));

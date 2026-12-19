@@ -7,7 +7,7 @@ const menu = (page: Page, texto: string) => page.getByRole('navigation').getByRo
 const exito = (page: Page) => page.getByRole('status');
 
 test.beforeEach(async ({ page }) => {
-  necesitaEnApiReal('datos conocidos (las pruebas crean y desactivan perfiles y departamentos)');
+  necesitaEnApiReal('las pruebas crean y desactivan perfiles y departamentos: se ejecutan con la API simulada');
   await abrirPortal(page);
   await ingresar(page, 'rsalas', CLAVE_PRUEBA);
 });

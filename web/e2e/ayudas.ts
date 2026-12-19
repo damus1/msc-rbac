@@ -5,11 +5,12 @@ import { enlaceDeMailpit } from './buzon-real';
 export const API_REAL = !!process.env.PORTAL_URL;
 
 /**
- * Salta la prueba contra la API real si todavía falta lo que necesita, y deja el motivo en el informe.
- * En modo simulado siempre corre.
+ * Salta la prueba contra un portal desplegado y deja el motivo en el informe. Se usa en las pruebas que cambian
+ * datos conocidos (dar de baja, desactivar perfiles, revocar accesos): en los servidores dejarían los datos de
+ * evaluación distintos de lo que describe el manual. En modo simulado siempre corren.
  */
-export function necesitaEnApiReal(falta: string) {
-  test.skip(API_REAL, `Con la API real todavía falta: ${falta}`);
+export function necesitaEnApiReal(motivo: string) {
+  test.skip(API_REAL, `Solo con la API simulada: ${motivo}`);
 }
 
 /**

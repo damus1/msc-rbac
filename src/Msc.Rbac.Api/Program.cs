@@ -11,6 +11,7 @@ using Msc.Rbac.Infrastructure.Bajas;
 using Msc.Rbac.Infrastructure.Sesiones;
 using Msc.Rbac.Infrastructure.Directorio;
 using Msc.Rbac.Api.Features.Directorio;
+using Msc.Rbac.Api.Features.Acceso;
 using System.Net;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication;
@@ -65,6 +66,7 @@ builder.Services.AddSingleton<RepositorioPerfiles>();
 builder.Services.AddSingleton<RepositorioColaboradores>();
 builder.Services.AddSingleton<RepositorioExcepciones>();
 builder.Services.AddSingleton<RepositorioBitacora>(); // consulta de la bitácora (T-24)
+builder.Services.AddSingleton<RegistroSeguridad>(); // eventos ACCESO_DENEGADO
 builder.Services.AddSingleton<RepositorioDepartamentos>(); // catálogo de departamentos (HU06)
 builder.Services.AddSingleton<RepositorioRecertificacion>(); // recertificación de accesos (HU11)
 builder.Services.AddSingleton(new OpcionesCorreo(                                
@@ -127,16 +129,38 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         o.Cookie.HttpOnly = true; // NO permitir acceso desde JS 
         o.Cookie.SecurePolicy = CookieSecurePolicy.Always; // Solo HTTPS
         o.Cookie.SameSite = SameSiteMode.Strict; // No enviar la cookie a otros sitios
-        o.ExpireTimeSpan = TimeSpan.FromMinutes(30); // La cookie expira en 30 minutos
+        // Ciclo de vida de la sesión (informe EVA 2, sección 9.3; CP-38, CP-47): se cierra tras 15 minutos sin uso y
+        // dura como máximo 8 horas (un turno) desde el ingreso, aunque se siga usando.
+        o.ExpireTimeSpan = TimeSpan.FromMinutes(15);
         o.SlidingExpiration = true; // Si el usuario está activo, la cookie se renueva
         o.Events.OnRedirectToLogin = c => { c.Response.StatusCode = 401; return Task.CompletedTask; }; // No redirigir a /login, solo devolver 401
-        o.Events.OnRedirectToAccessDenied = c => { c.Response.StatusCode = 403; return Task.CompletedTask; }; // No redirigir a /acceso-denegado, solo devolver 403
+        // No redirigir a /acceso-denegado: se responde 403 y el intento queda en la bitácora como ACCESO_DENEGADO.
+        o.Events.OnRedirectToAccessDenied = async c =>
+        {
+            c.Response.StatusCode = 403;
+            var usuario = c.HttpContext.User.FindFirstValue(ClaimTypes.Name);
+            if (usuario is not null)
+                await c.HttpContext.RequestServices.GetRequiredService<RegistroSeguridad>().AccesoDenegadoAsync(
+                    usuario, c.Request.Method, c.Request.Path.Value ?? "", "Su rol no permite esta acción", c.HttpContext.RequestAborted);
+        };
         // En cada solicitud: si la sesión fue revocada (por ejemplo, por una baja) en cualquiera de los dos
         // servidores, se cierra aquí también (T-13, T-17).
         o.Events.OnValidatePrincipal = async c =>
         {
             var usuario = c.Principal?.FindFirstValue(ClaimTypes.Name);
             if (usuario is null) return;
+
+            // Duración máxima: 8 horas desde el ingreso (claim "inicio"). Una sesión sin ese dato se cierra.
+            var inicio = long.TryParse(c.Principal?.FindFirstValue(ClavesSesion.Inicio), out var segundos)
+                ? DateTimeOffset.FromUnixTimeSeconds(segundos)
+                : (DateTimeOffset?)null;
+            if (inicio is null || DateTimeOffset.UtcNow - inicio > ClavesSesion.DuracionMaxima)
+            {
+                c.RejectPrincipal();
+                await c.HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+                return;
+            }
+
             var validador = c.HttpContext.RequestServices.GetRequiredService<ValidadorSesion>();
             if (!await validador.SigueValidaAsync(usuario, c.Properties.IssuedUtc, c.HttpContext.RequestAborted))
             {

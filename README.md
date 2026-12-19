@@ -8,6 +8,10 @@ administrador, las bajas del directorio quitan los accesos al instante y cada ca
 que no se puede alterar. Las aplicaciones satélite consultan los permisos de cada persona por una API con
 caché en Redis.
 
+Pantallas del Administrador TI: solicitudes de acceso, colaboradores (asignar perfiles y dar de baja), comparar y
+clonar, perfiles (crear, versionar y desactivar), departamentos, excepciones, recertificación de accesos y bitácora.
+Cualquier persona con cuenta ve sus propios permisos y cambia su contraseña.
+
 | | |
 |---|---|
 | Portal desplegado | <https://lcs-v2.alumnos.itlopez.com> |
@@ -86,6 +90,7 @@ queda registrado en `dbo.script_aplicado`.
 | `rbac/003_datos_semilla.sql` | Colaboradores vigentes del directorio, perfiles corporativos y permisos migrados |
 | `rbac/004_cuentas_prueba.sql` | Cuentas de prueba del portal (tabla siguiente) |
 | `rbac/005` a `007` | Formatos de respaldo de las excepciones, cálculo de permisos efectivos y procedimientos de fachada |
+| `rbac/008_recertificacion.sql` | Campañas de recertificación de accesos (HU11) |
 
 Cuentas de prueba por rol:
 

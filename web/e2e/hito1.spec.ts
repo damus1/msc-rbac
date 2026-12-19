@@ -69,7 +69,7 @@ test('CP-04 · cada rol llega a su pantalla', async ({ page }) => {
 });
 
 test('CP-15 · "Mis permisos" es solo lectura', async ({ page }) => {
-  necesitaEnApiReal('GET /api/mis-permisos');
+  necesitaEnApiReal('usa los permisos de mgarcia de los datos simulados');
   await ingresar(page, 'mgarcia', CLAVE_PRUEBA);
   await expect(page.getByRole('heading', { name: 'Mis permisos' })).toBeVisible();
   await expect(page.getByRole('cell', { name: 'FACTURADOR', exact: true })).toBeVisible();

@@ -36,6 +36,8 @@ const TIPOS: Record<string, { texto: string; clase: string }> = {
   CONTRASENA_CAMBIADA: { texto: 'Contraseña cambiada', clase: 'info' },
   CONTRASENA_RESTABLECIDA: { texto: 'Contraseña restablecida', clase: 'info' },
   CARGA_INICIAL: { texto: 'Carga inicial', clase: 'info' },
+  LOGIN_FALLIDO: { texto: 'Ingreso fallido', clase: 'aviso' },
+  ACCESO_DENEGADO: { texto: 'Acceso denegado', clase: 'peligro' },
 };
 
 /** Nombre legible de los datos del detalle de un evento. */
@@ -51,6 +53,10 @@ const DATOS: Record<string, string> = {
   confirmados: 'Confirmados',
   revocados: 'Revocados',
   perfiles: 'Perfiles elegidos',
+  intento: 'Intento fallido n.º',
+  bloqueada: 'Cuenta bloqueada',
+  metodo: 'Método',
+  ruta: 'Ruta',
   version: 'Versión',
   aplicarA: 'Se aplicó a',
   idExcepcion: 'Excepción (id)',

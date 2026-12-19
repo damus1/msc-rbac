@@ -17,9 +17,11 @@ la reemplaza y los números de página del índice pueden correrse. El PDF es la
 
 ## Versión actual
 
-Versión 1.5 (18-12-2026). Las capturas del Hito 2 se tomaron del portal desplegado (versión 1.3). El correo con el
-enlace se muestra con su texto exacto en el procedimiento 2.2, no como captura. La versión 1.5 agrega la sección 5.1
-del manual de usuario: qué ve cada rol cuando algo falla.
+Versión 1.6 (19-12-2026). Agrega al manual de usuario los procedimientos 3.8 a 3.12 (crear y desactivar perfiles,
+departamentos, recertificación y bitácora), la clonación con perfiles elegidos y la sesión de 15 minutos con máximo de
+8 horas. Esos procedimientos nuevos todavía no tienen captura: se agregan del portal desplegado con
+`scripts\capturas-manual.cmd https://lcs-v2.alumnos.itlopez.com`, igual que la de comparar y clonar, que aún muestra
+la pantalla sin las casillas de perfiles.
 
 ## Cómo se generan (`fuente/`)
 

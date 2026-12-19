@@ -16,7 +16,9 @@ async function verColaborador(page: Page, usuario: string) {
 }
 
 test.beforeEach(async ({ page }) => {
-  necesitaEnApiReal('API del Hito 2 (T-15, T-16, T-18, T-19)');
+  necesitaEnApiReal(
+    'estas pruebas cambian datos conocidos (perfiles, bajas, excepciones): se ejecutan con la API simulada',
+  );
   await abrirPortal(page);
 });
 

@@ -7,20 +7,23 @@ solo se usa cuando dice exactamente `true`).
 
 ## Reglas generales
 
-- La sesión viaja en una **cookie** (HttpOnly, Secure, SameSite=Strict) que emite ASP.NET Core Identity.
+- La sesión viaja en una **cookie** (HttpOnly, Secure, SameSite=Strict) que emite ASP.NET Core. Se cierra tras
+  **15 minutos sin uso** y dura como máximo **8 horas** desde el ingreso (CP-47); después, la API responde 401 y el
+  portal vuelve al ingreso con el aviso "Su sesión terminó".
 - Toda respuesta de error usa este cuerpo, con el código del catálogo ERR-01 a ERR-16 del informe:
 
   ```json
   { "codigo": "ERR-04", "mensaje": "Texto para mostrar al usuario" }
   ```
 
-- 401 sin sesión, 403 con rol incorrecto (SEC-02). Los mensajes no revelan detalles internos (SEC-05).
+- 401 sin sesión, 403 con rol incorrecto (SEC-02); cada 403 queda en la bitácora como `ACCESO_DENEGADO`. Los mensajes
+  no revelan detalles internos (SEC-05).
 
 ## Endpoints
 
 | Método y ruta | Rol | Cuerpo | Respuesta | Errores |
 |---|---|---|---|---|
-| `POST /api/auth/ingresar` | Público | `{ usuario, contrasena }` | `200 { usuario, nombre, rol }` | ERR-13 credenciales (mismo mensaje siempre), ERR-14 bloqueada tras 5 intentos (423) |
+| `POST /api/auth/ingresar` | Público | `{ usuario, contrasena }` | `200 { usuario, nombre, rol }` | ERR-13 credenciales (mismo mensaje siempre, también en el 5.º intento fallido, que bloquea la cuenta 15 minutos), ERR-14 desde el 6.º intento (423, CP-43). Cada intento fallido deja `LOGIN_FALLIDO` en la bitácora |
 | `POST /api/auth/salir` | Con sesión | — | `204` | — |
 | `POST /api/solicitudes-acceso` | Público | `{ usuario }` | `204` | ERR-01 no está en el directorio, ERR-02 ya tiene cuenta o solicitud pendiente |
 | `GET /api/solicitudes-acceso?estado=PENDIENTE` | ADMINISTRADOR_TI | — | `200 [{ id, usuario, nombre, departamento, creadaEn, estado }]` | 401, 403 |

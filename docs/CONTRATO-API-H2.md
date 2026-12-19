@@ -1,12 +1,14 @@
-# Contrato de la API · Hito 2 (perfiles, colaboradores y excepciones)
+# Contrato de la API · Hito 2 y EVA 4 (perfiles, colaboradores, excepciones, bitácora, departamentos y recertificación)
 
 Lo que necesitan las pantallas del Hito 2 del portal (`web/src/paginas/`). Mismas convenciones que
 `docs/CONTRATO-API-H1.md`: JSON, sesión por cookie, y errores con el cuerpo `{ "codigo": "ERR-xx", "mensaje": "..." }`
 del catálogo del informe (sección 6). Todas las rutas son solo para **ADMINISTRADOR_TI** (si no: 403, ERR-09), salvo
 las marcadas como "Con sesión".
 
-La API simulada (`web/src/api/simulado.ts`) implementa estas mismas reglas; sirve de referencia ejecutable.
-Las pruebas `web/e2e/hito2.spec.ts` deben pasar igual contra la API real (`.\scripts\probar-web.cmd http://localhost:5173`).
+La API simulada (`web/src/api/simulado.ts`) implementa estas mismas reglas; sirve de referencia ejecutable. Las
+pruebas de punta a punta de estas pantallas (`web/e2e/hito2.spec.ts`, `bitacora.spec.ts`, `catalogo.spec.ts` y
+`recertificacion.spec.ts`) cambian datos conocidos, por eso se ejecutan con la API simulada; contra los servidores
+se prueban a mano siguiendo el manual de usuario.
 
 ## Concurrencia entre servidores (T-17, CP-50)
 
@@ -23,6 +25,8 @@ en Base64). Toda operación que modifica envía la `marca` que leyó. Si no coin
 | `GET /api/perfiles` | — | `200 [{ id, nombre, departamento, version, activo }]` (ya en H1) | — |
 | `GET /api/perfiles/{id}` | — | `200 PerfilDetalle` | 404 ERR-06 |
 | `POST /api/perfiles/{id}/versiones` | `CambioDePerfil` | `200 PerfilDetalle` con la versión nueva; evento `PERFIL_VERSIONADO` | ERR-03, ERR-05 (409), ERR-06 |
+| `POST /api/perfiles` | `{ nombre, idDepartamento, permisos: [{ idSistema, idPerfilLegado }], motivo }` | `201 PerfilDetalle` en la versión 1; evento `PERFIL_CREADO` (HU07) | ERR-03 (faltan datos o permiso fuera del catálogo), ERR-06 (departamento desactivado, o nombre repetido en el departamento: 409) |
+| `POST /api/perfiles/{id}/estado` | `{ activo, motivo, marca }` | `200 PerfilDetalle`; eventos `PERFIL_DESACTIVADO` / `PERFIL_ACTIVADO` (HU07) | ERR-03 (desactivar sin motivo), ERR-05 (409), ERR-06 (no existe: 404; **tiene colaboradores asignados: 409, CP-27**; departamento desactivado al activar) |
 
 ```jsonc
 // PerfilDetalle
@@ -46,6 +50,21 @@ Reglas (HU03): se crea `perfil_version` n+1 con sus permisos. Con `TODOS`, todas
 pasan a la versión nueva; con `ALGUNOS`, solo las de esos usuarios y **las demás siguen en su versión**. Se recalcula
 `rbac.permiso_efectivo` de los afectados y se encola el cambio en `rbac.cambio_pendiente` (Redis). Falta de permisos,
 motivo o usuarios → ERR-03.
+
+Un perfil **nunca se borra** (RI-08): se desactiva, y solo si nadie lo tiene asignado. Desactivado no se puede asignar ni
+versionar; `GET /api/perfiles` lo sigue listando con `activo: false` y las pantallas que asignan muestran solo los
+vigentes (CP-23).
+
+## Departamentos (HU06, RF-07)
+
+| Método y ruta | Cuerpo | Respuesta | Errores |
+|---|---|---|---|
+| `GET /api/departamentos` | — | `200 [{ id, nombre, activo, perfilesVigentes }]` | — |
+| `POST /api/departamentos` | `{ nombre }` | `201 Departamento`; evento `DEPARTAMENTO_CREADO` | ERR-03 (vacío o más de 100 caracteres), ERR-06 (nombre repetido, 409) |
+| `POST /api/departamentos/{id}/nombre` | `{ nombre }` | `204`; evento `DEPARTAMENTO_RENOMBRADO` | ERR-03, ERR-06 (no existe: 404; repetido: 409) |
+| `POST /api/departamentos/{id}/estado` | `{ activo, motivo }` | `204`; eventos `DEPARTAMENTO_DESACTIVADO` / `DEPARTAMENTO_ACTIVADO` | ERR-03 (desactivar sin motivo), ERR-06 (no existe: 404; **tiene perfiles vigentes: 409**) |
+
+Un departamento nunca se borra (RI-08).
 
 ## Colaboradores (T-16)
 
@@ -82,17 +101,17 @@ En ambos casos el acceso se pierde de inmediato, sin esperar los 10 minutos.
 
 | Método y ruta | Quién la llama | Cuerpo | Respuesta | Errores |
 |---|---|---|---|---|
-| `POST /api/directorio-simulado/desvinculaciones` | Solo ambiente de prueba; ADMINISTRADOR_TI (o Swagger) | `{ usuario, fecha? }` | `202`; marca al colaborador como desactivado en `tb_usuario_ad_staging`, quita sus permisos y cierra sus sesiones; evento `BAJA_POR_DIRECTORIO` | ERR-01 (no existe), ERR-02 (ya desactivado) |
+| `POST /api/directorio-simulado/desvinculaciones` | Solo ambiente de prueba; ADMINISTRADOR_TI | `{ usuario, fecha? }` | `202`; saca a la persona de `tb_usuario_ad_staging` (ya no está en el directorio), la deja DESACTIVADA, quita sus permisos y cierra sus sesiones; evento `BAJA_POR_DIRECTORIO` | ERR-01 (no existe), ERR-02 (ya desactivado) |
 
 ## Comparar y clonar (T-18)
 
 | Método y ruta | Cuerpo | Respuesta | Errores |
 |---|---|---|---|
 | `GET /api/colaboradores/comparar?a=usuario&b=usuario` | — | `200 { a: Colaborador, b: Colaborador }` | ERR-07 (misma persona), 404 ERR-01 |
-| `POST /api/colaboradores/{destino}/clonar` | `{ origen, motivo, ticket }` | `204`; evento `PERFILES_CLONADOS` | ERR-02, ERR-03, ERR-07 |
+| `POST /api/colaboradores/{destino}/clonar` | `{ origen, motivo, ticket, perfiles? }` | `204`; evento `PERFILES_CLONADOS` con los perfiles elegidos | ERR-02, ERR-03 (también si `perfiles` viene vacío), ERR-07 |
 
-Se copian los **perfiles** del origen (en la versión que tiene el origen) que el destino no tenga. **Nunca se copian
-las excepciones** (HU07).
+Se copian los **perfiles elegidos** del origen (`perfiles`: ids; si no viene, todos), en la versión que tiene el origen,
+que el destino no tenga (HU08). **Nunca se copian las excepciones.**
 
 ## Excepciones (T-19)
 
@@ -124,10 +143,8 @@ Reglas acordadas con el profesor en la entrevista:
   valida que `termina` sea posterior a hoy y **como máximo 180 días** (ERR-11, como dice el informe y la restricción
   `ck_exc_fechas`).
 - **Adjuntos:** se aceptan formatos mezclados: correo de Outlook (`.msg`), PDF, Word (`.doc`, `.docx`) e imagen
-  (`.jpg`, `.jpeg`, `.png`). Hasta 5 archivos de 5 MB cada uno; si no, ERR-10. **Cambio necesario en la base:** hoy
-  `rbac.adjunto_auditoria` acepta solo pdf, png y jpeg; hay que ampliar su restricción de tipo a
-  `msg, pdf, doc, docx, jpg, jpeg, png` y permitir varios adjuntos por excepción. La API debe revisar también el
-  contenido (firma del archivo), no solo la extensión.
+  (`.jpg`, `.jpeg`, `.png`). Hasta 5 archivos de 5 MB cada uno; si no, ERR-10. La restricción de tipo de
+  `rbac.adjunto_auditoria` ya acepta esos formatos y varios adjuntos por excepción (`database/rbac/005_adjuntos_entrevista.sql`).
 - **Separación de funciones:** la aprueba o rechaza un administrador distinto del que la pidió (ERR-04, 403, el intento
   queda en la bitácora).
 
@@ -159,7 +176,7 @@ su código y su clave (el hash SHA-256 de la clave está en `rbac.aplicacion.cla
 
 - `?sistema=` es opcional: filtra el documento a una aplicación (informe, sección 8.4).
 - Colaborador desactivado o inexistente: `200` con `permisos: []` (CP-06), para no revelar quién existe.
-- Caché: lee `permisos:usuario:{usuario}` en Redis (TTL 10 minutos); si no está, lee `rbac.permiso_efectivo`, guarda
+- Caché: lee `msc-rbac:permisos:{usuario}` en Redis (TTL 10 minutos); si no está, lee `rbac.permiso_efectivo`, guarda
   el documento y responde `X-Cache: MISS`. Si Redis no responde en 50 ms, responde desde SQL y emite una alerta (RD-03).
 - Con la variable `Permisos__UsarCache=false` la API no usa Redis (escenario RD-02 de la prueba de carga).
 
@@ -178,4 +195,56 @@ Implementación (T-22):
 - Configuración (`Permisos__*`): `UsarCache` (true), `EsperaMaximaRedisMs` (50), `TtlMinutos` (10),
   `SegundosSinRedisTrasFalla` (5), `SegundosEntreRevisiones` (2).
 - Clave de una aplicación: `deploy/linux/clave-aplicacion.sh` la genera en el Linux y entrega la línea para
-  `deploy/windows/4-clave-aplicacion.ps1`, que guarda solo el hash (ver docs/DESPLIEGUE.md, sección 4.6).
+  `deploy/windows/4-clave-aplicacion.ps1`, que guarda solo el hash (ver docs/DESPLIEGUE.md, sección 4.5).
+
+## Bitácora (HU04, RF-06) · solo lectura
+
+| Método y ruta | Respuesta | Errores |
+|---|---|---|
+| `GET /api/bitacora?usuario=&tipo=&desde=AAAA-MM-DD&hasta=AAAA-MM-DD&ticket=&pagina=1&tamano=25` | `200 { total, pagina, tamano, eventos: [EventoBitacora] }`, del más nuevo al más antiguo; `tamano` máximo 100 | ERR-03 (fecha mal escrita, o `hasta` anterior a `desde`) |
+| `GET /api/bitacora/adjuntos/{id}` | `200` con el archivo | 404 |
+
+```jsonc
+// EventoBitacora
+{
+  "id": 1042, "idOperacion": "5d0c…", "fechaUtc": "2026-12-19T17:53:12Z", "tipo": "BAJA_MANUAL",
+  "operador": "rsalas", "usuario": "jperez", "nombreColaborador": "Juan Pérez",
+  "ticket": null, "justificacion": "Desvinculación informada por RR. HH.",
+  "detalle": { "origen": "MANUAL", "perfilesCerrados": 2, "excepcionesRevocadas": 0, "permisosQuitados": 2 },
+  "anulaA": null, "adjuntos": []
+}
+```
+
+`rbac.evento_auditoria` es una tabla ledger: la base rechaza cualquier cambio o borrado. Eventos de seguridad:
+`LOGIN_FALLIDO` (cada intento fallido; nunca la contraseña), `ACCESO_DENEGADO` (cada 403 por rol, y el intento de
+resolver una solicitud de acceso propia) e `INTENTO_AUTOAPROBACION` (excepción propia).
+
+## Recertificación de accesos (HU11, RF-10)
+
+| Método y ruta | Cuerpo | Respuesta | Errores |
+|---|---|---|---|
+| `GET /api/recertificaciones` | — | `200 [CampanaResumen]`, abiertas primero | — |
+| `GET /api/recertificaciones/{id}` | — | `200 { campana: CampanaResumen, items: [ItemRecertificacion] }` | ERR-06 (404) |
+| `POST /api/recertificaciones` | `{ idDepartamento }` | `201` con el detalle; evento `RECERTIFICACION_ABIERTA` | ERR-03, ERR-06 (departamento desactivado; ya tiene una campaña abierta: 409; sin accesos que revisar) |
+| `POST /api/recertificaciones/{id}/accesos/{idItem}` | `{ decision: "CONFIRMA" \| "REVOCA", motivo }` | `204`; eventos `ACCESO_CONFIRMADO` / `ACCESO_REVOCADO` | ERR-03 (revocar sin motivo), ERR-05 (campaña cerrada, o el acceso ya fue revisado: 409), ERR-06 (404) |
+| `POST /api/recertificaciones/{id}/cerrar` | — | `204`; evento `RECERTIFICACION_CERRADA` | ERR-03 (quedan accesos sin revisar), ERR-05 (ya cerrada) |
+
+```jsonc
+// CampanaResumen
+{ "id": 1, "idDepartamento": 3, "departamento": "Finanzas", "estado": "ABIERTA",
+  "abiertaEn": "2026-12-19T18:01:00Z", "abiertaPor": "rsalas", "cerradaEn": null, "cerradaPor": null,
+  "total": 2, "confirmados": 1, "revocados": 0 }
+// ItemRecertificacion
+{ "id": 7, "usuario": "mgarcia", "nombre": "María García", "origen": "PERFIL", "descripcion": "Perfil Facturador v1",
+  "decision": null, "motivo": null, "decididaPor": null, "decididaEn": null }
+```
+
+Reglas:
+
+- **Abrir:** se fotografían los accesos vigentes de las personas activas del departamento (`departamento_ad` del
+  directorio): perfiles asignados, concesiones aprobadas y permisos migrados del legado (`rbac.item_recertificacion`,
+  `database/rbac/008_recertificacion.sql`). Una sola campaña abierta por departamento.
+- **Revocar** rige al instante: cierra la asignación del perfil, revoca la concesión o quita el permiso migrado, recalcula
+  los permisos efectivos (`rbac.recalcular_permisos`) y encola el cambio en `rbac.cambio_pendiente`. La decisión es definitiva.
+- **Cerrar** solo con todo revisado. Cerrada, la campaña es de solo lectura y queda como evidencia.
+- La hace el **Administrador TI**: el sistema no tiene el rol "Jefatura de TI" del informe de la EVA 2.
