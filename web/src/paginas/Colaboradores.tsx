@@ -112,7 +112,7 @@ function Detalle({ usuario, onCambio }: { usuario: string; onCambio: () => void 
     try {
       const [col, per] = await Promise.all([api.obtenerColaborador(usuario), api.listarPerfiles()]);
       setC(col);
-      setPerfiles(per);
+      setPerfiles(per.filter((p) => p.activo)); // solo los perfiles vigentes se pueden asignar (ERR-06)
       setNuevoPerfil('');
     } catch (err) {
       setErrorCarga(err);

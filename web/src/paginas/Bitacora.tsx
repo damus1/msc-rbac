@@ -16,6 +16,13 @@ const TIPOS: Record<string, { texto: string; clase: string }> = {
   PERFILES_CLONADOS: { texto: 'Perfiles clonados', clase: 'ok' },
   PERFIL_VERSIONADO: { texto: 'Perfil con versión nueva', clase: 'info' },
   PERFIL_QUITADO: { texto: 'Perfil quitado', clase: 'aviso' },
+  PERFIL_CREADO: { texto: 'Perfil creado', clase: 'ok' },
+  PERFIL_DESACTIVADO: { texto: 'Perfil desactivado', clase: 'aviso' },
+  PERFIL_ACTIVADO: { texto: 'Perfil activado', clase: 'ok' },
+  DEPARTAMENTO_CREADO: { texto: 'Departamento creado', clase: 'ok' },
+  DEPARTAMENTO_RENOMBRADO: { texto: 'Departamento renombrado', clase: 'info' },
+  DEPARTAMENTO_DESACTIVADO: { texto: 'Departamento desactivado', clase: 'aviso' },
+  DEPARTAMENTO_ACTIVADO: { texto: 'Departamento activado', clase: 'ok' },
   EXCEPCION_SOLICITADA: { texto: 'Excepción solicitada', clase: 'info' },
   EXCEPCION_APROBADA: { texto: 'Excepción aprobada', clase: 'ok' },
   EXCEPCION_RECHAZADA: { texto: 'Excepción rechazada', clase: 'aviso' },
@@ -30,6 +37,9 @@ const TIPOS: Record<string, { texto: string; clase: string }> = {
 /** Nombre legible de los datos del detalle de un evento. */
 const DATOS: Record<string, string> = {
   idPerfil: 'Perfil (id)',
+  idDepartamento: 'Departamento (id)',
+  nombre: 'Nombre',
+  anterior: 'Nombre anterior',
   version: 'Versión',
   aplicarA: 'Se aplicó a',
   idExcepcion: 'Excepción (id)',

@@ -287,9 +287,11 @@ public sealed class RepositorioColaboradores(FabricaConexiones conexiones)
             _ => ResultadoCambio.Correcto
         };
     }
-        // Copia al destino los perfiles vigentes del origen que no tenga (en la versión del origen). Nunca las excepciones.
+    // Copia al destino los perfiles vigentes del origen que no tenga (en la versión del origen). Nunca las excepciones.
+    // perfiles: los que eligió el operador (HU08, informe EVA 2 sección 7.4); null = todos los del origen.
     public async Task<ResultadoCambio> ClonarPerfilesAsync(
-        string origen, string destino, string motivo, string ticket, string operador, CancellationToken ct)
+        string origen, string destino, IReadOnlyCollection<int>? perfiles, string motivo, string ticket, string operador,
+        CancellationToken ct)
     {
         const string sql = """
             SET NOCOUNT ON;
@@ -307,7 +309,7 @@ public sealed class RepositorioColaboradores(FabricaConexiones conexiones)
             -- 2. El evento, con el motivo y el ticket
             INSERT rbac.evento_auditoria (id_operacion, tipo_evento, id_operador, id_colaborador, ticket, justificacion, detalle)
             VALUES (NEWID(), 'PERFILES_CLONADOS', @operador, @idDestino, @ticket, @motivo,
-                    CONCAT(N'{"origen":"', STRING_ESCAPE(@origen, 'json'), N'"}'));
+                    CONCAT(N'{"origen":"', STRING_ESCAPE(@origen, 'json'), N'","perfiles":', ISNULL(@perfiles, N'"TODOS"'), N'}'));
             DECLARE @evento bigint = SCOPE_IDENTITY();
 
             -- 3. Los perfiles del origen que el destino no tiene, en la misma versión que el origen
@@ -315,6 +317,7 @@ public sealed class RepositorioColaboradores(FabricaConexiones conexiones)
             SELECT @idDestino, a.id_perfil, a.version, @evento
             FROM rbac.asignacion_perfil a
             WHERE a.id_colaborador = @idOrigen AND a.fecha_fin IS NULL
+              AND (@perfiles IS NULL OR a.id_perfil IN (SELECT CAST(value AS int) FROM OPENJSON(@perfiles)))
               AND NOT EXISTS (SELECT 1 FROM rbac.asignacion_perfil d
                               WHERE d.id_colaborador = @idDestino AND d.id_perfil = a.id_perfil AND d.fecha_fin IS NULL);
 
@@ -343,6 +346,7 @@ public sealed class RepositorioColaboradores(FabricaConexiones conexiones)
         await using var cn = conexiones.Crear();
         await cn.OpenAsync(ct);
         await using var cmd = new SqlCommand(sql, cn);
+        cmd.Parameters.AddWithValue("@perfiles", perfiles is null ? (object)DBNull.Value : System.Text.Json.JsonSerializer.Serialize(perfiles));
         cmd.Parameters.AddWithValue("@origen", origen);
         cmd.Parameters.AddWithValue("@destino", destino);
         cmd.Parameters.AddWithValue("@motivo", motivo);

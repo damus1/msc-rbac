@@ -3,6 +3,7 @@ import {
   Colaborador,
   ColaboradorResumen,
   Comparacion,
+  Departamento,
   ErrorApi,
   Excepcion,
   FiltroBitacora,
@@ -94,8 +95,8 @@ export const apiReal: Api = {
   darDeBaja: (usuario, motivo, marca) =>
     pedir<void>('POST', `/api/colaboradores/${u(usuario)}/baja`, { motivo, marca }),
   compararColaboradores: (a, b) => pedir<Comparacion>('GET', `/api/colaboradores/comparar?a=${u(a)}&b=${u(b)}`),
-  clonarPerfiles: (origen, destino, motivo, ticket) =>
-    pedir<void>('POST', `/api/colaboradores/${u(destino)}/clonar`, { origen, motivo, ticket }),
+  clonarPerfiles: (origen, destino, motivo, ticket, perfiles) =>
+    pedir<void>('POST', `/api/colaboradores/${u(destino)}/clonar`, { origen, motivo, ticket, perfiles }),
   listarExcepciones: (estado) => pedir<Excepcion[]>('GET', `/api/excepciones?estado=${estado}`),
   solicitarExcepcion: (datos) => {
     const f = new FormData();
@@ -111,6 +112,14 @@ export const apiReal: Api = {
   },
   aprobarExcepcion: (id) => pedir<void>('POST', `/api/excepciones/${id}/aprobar`),
   rechazarExcepcion: (id, motivo) => pedir<void>('POST', `/api/excepciones/${id}/rechazar`, { motivo }),
+  crearPerfil: (datos) => pedir<PerfilDetalle>('POST', '/api/perfiles', datos),
+  cambiarEstadoPerfil: (id, activo, motivo, marca) =>
+    pedir<PerfilDetalle>('POST', `/api/perfiles/${id}/estado`, { activo, motivo, marca }),
+  listarDepartamentos: () => pedir<Departamento[]>('GET', '/api/departamentos'),
+  crearDepartamento: (nombre) => pedir<Departamento>('POST', '/api/departamentos', { nombre }),
+  renombrarDepartamento: (id, nombre) => pedir<void>('POST', `/api/departamentos/${id}/nombre`, { nombre }),
+  cambiarEstadoDepartamento: (id, activo, motivo) =>
+    pedir<void>('POST', `/api/departamentos/${id}/estado`, { activo, motivo }),
   consultarBitacora: (f) => pedir<PaginaBitacora>('GET', `/api/bitacora?${consultaBitacora(f)}`),
   urlAdjunto: (id) => `/api/bitacora/adjuntos/${id}`,
 };

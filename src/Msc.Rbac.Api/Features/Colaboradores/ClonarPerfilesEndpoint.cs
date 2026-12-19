@@ -5,7 +5,8 @@ using ErrorResponse = Msc.Rbac.Api.Features.Acceso.ErrorResponse;
 
 namespace Msc.Rbac.Api.Features.Colaboradores;
 
-public sealed record ClonarRequest(string? Origen, string? Motivo, string? Ticket);
+/// <summary>Perfiles: los que el operador eligió copiar (HU08). Si no viene, se copian todos los del origen.</summary>
+public sealed record ClonarRequest(string? Origen, string? Motivo, string? Ticket, List<int>? Perfiles);
 
 /// <summary>POST /api/colaboradores/{destino}/clonar: copia los perfiles del origen, nunca las excepciones (HU08).</summary>
 public sealed class ClonarPerfilesEndpoint(RepositorioColaboradores repositorio) : Endpoint<ClonarRequest>
@@ -36,8 +37,15 @@ public sealed class ClonarPerfilesEndpoint(RepositorioColaboradores repositorio)
             return;
         }
 
+        if (req.Perfiles is { Count: 0 })
+        {
+            await Send.ResultAsync(Results.Json(
+                new ErrorResponse("ERR-03", "Elija al menos un perfil para copiar."), statusCode: 400));
+            return;
+        }
+
         var resultado = await repositorio.ClonarPerfilesAsync(
-            origen, destino, motivo, ticket, User.FindFirstValue(ClaimTypes.Name)!, ct);
+            origen, destino, req.Perfiles?.Distinct().ToList(), motivo, ticket, User.FindFirstValue(ClaimTypes.Name)!, ct);
 
         var error = RespuestasColaborador.Error(resultado);
         if (error is not null)

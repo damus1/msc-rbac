@@ -22,6 +22,7 @@ using Msc.Rbac.Infrastructure.Excepciones;
 using Msc.Rbac.Infrastructure.Permisos;
 using Msc.Rbac.Api.Features.Aplicaciones;
 using Msc.Rbac.Infrastructure.Bitacora;
+using Msc.Rbac.Infrastructure.Departamentos;
 
 // "--solo-migrar": crea o actualiza la base (scripts de database/) y termina, sin levantar la API.
 // Lo usa deploy/windows/3-desplegar-api.ps1 con la cuenta de administración de SQL Server, para que la API en IIS
@@ -63,6 +64,7 @@ builder.Services.AddSingleton<RepositorioPerfiles>();
 builder.Services.AddSingleton<RepositorioColaboradores>();
 builder.Services.AddSingleton<RepositorioExcepciones>();
 builder.Services.AddSingleton<RepositorioBitacora>(); // consulta de la bitácora (T-24)
+builder.Services.AddSingleton<RepositorioDepartamentos>(); // catálogo de departamentos (HU06)
 builder.Services.AddSingleton(new OpcionesCorreo(                                
     builder.Configuration["Correo:Servidor"] ?? "localhost",
     builder.Configuration.GetValue("Correo:Puerto", 1025),

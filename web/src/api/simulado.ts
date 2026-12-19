@@ -2,6 +2,7 @@ import {
   Api,
   Colaborador,
   CorreoSimulado,
+  Departamento,
   ErrorApi,
   EventoBitacora,
   Excepcion,
@@ -85,6 +86,18 @@ const perfiles: PerfilInterno[] = [
     marca: 1,
   },
 ];
+// Catálogo de departamentos (HU06). Datos semilla como en database/rbac/003_datos_semilla.sql.
+const departamentos: Omit<Departamento, 'perfilesVigentes'>[] = [
+  { id: 1, nombre: 'IT', activo: true },
+  { id: 2, nombre: 'Operaciones', activo: true },
+  { id: 3, nombre: 'Finanzas', activo: true },
+];
+const conPerfiles = (d: Omit<Departamento, 'perfilesVigentes'>): Departamento => ({
+  ...d,
+  perfilesVigentes: perfiles.filter((p) => p.activo && p.departamento === d.nombre).length,
+});
+const nombreLimpio = (nombre: string) => nombre.trim().split(/\s+/).filter(Boolean).join(' ');
+
 const ultima = (p: PerfilInterno) => p.versiones[p.versiones.length - 1];
 const resumenPerfil = (p: PerfilInterno): Perfil => ({
   id: p.id,
@@ -396,7 +409,8 @@ export const apiSimulada: Api = {
 
   async listarPerfiles() {
     await espera(150);
-    return perfiles.filter((p) => p.activo).map(resumenPerfil);
+    // Como la API real: todos, también los desactivados (las pantallas que asignan muestran solo los vigentes).
+    return perfiles.map(resumenPerfil);
   },
 
   async misPermisos() {
@@ -534,22 +548,23 @@ export const apiSimulada: Api = {
     return { a: colaboradorDe(pa), b: colaboradorDe(pb) };
   },
 
-  async clonarPerfiles(origen, destino, motivo, ticket) {
+  async clonarPerfiles(origen, destino, motivo, ticket, elegidos) {
     await espera();
     exigirAdmin();
     if (origen.trim().toLowerCase() === destino.trim().toLowerCase())
       throw new ErrorApi('ERR-07', 'Seleccione dos colaboradores distintos.');
     if (!motivo.trim() || !ticket.trim()) throw faltanCampos();
+    if (elegidos.length === 0) throw new ErrorApi('ERR-03', 'Elija al menos un perfil para copiar.');
     const o = personaActiva(origen);
     const d = personaActiva(destino);
     // Se copian los perfiles (en su versión vigente), nunca las excepciones (HU07).
-    for (const a of o.asignaciones)
+    for (const a of o.asignaciones.filter((x) => elegidos.includes(x.idPerfil)))
       if (!d.asignaciones.some((x) => x.idPerfil === a.idPerfil)) d.asignaciones.push({ ...a });
     d.marca++;
     registrar('PERFILES_CLONADOS', d.usuario, {
       justificacion: motivo.trim(),
       ticket: ticket.trim(),
-      detalle: { origen: o.usuario },
+      detalle: { origen: o.usuario, perfiles: elegidos },
     });
   },
 
@@ -627,6 +642,119 @@ export const apiSimulada: Api = {
       throw new ErrorApi('ERR-04', 'No puede aprobar una solicitud creada por usted.', 403);
     e.estado = 'RECHAZADA';
     registrar('EXCEPCION_RECHAZADA', e.usuario, { justificacion: motivo.trim(), detalle: { idExcepcion: id } });
+  },
+
+  async crearPerfil(d) {
+    await espera();
+    exigirAdmin();
+    const nombre = nombreLimpio(d.nombre);
+    if (!nombre || nombre.length > 100 || d.permisos.length === 0 || !d.motivo.trim())
+      throw new ErrorApi(
+        'ERR-03',
+        'Complete los campos obligatorios marcados: nombre, departamento, al menos un permiso y el motivo.',
+      );
+    const dep = departamentos.find((x) => x.id === d.idDepartamento && x.activo);
+    if (!dep) throw new ErrorApi('ERR-06', 'El departamento no existe o está desactivado.');
+    if (perfiles.some((x) => x.departamento === dep.nombre && x.nombre.toLowerCase() === nombre.toLowerCase()))
+      throw new ErrorApi('ERR-06', 'Ya existe un perfil con ese nombre en el departamento.', 409);
+    const claves = d.permisos.map(clave);
+    if (claves.some((k) => !catalogo.some((c) => clave(c) === k)))
+      throw new ErrorApi('ERR-03', 'Uno de los permisos elegidos no existe en el catálogo.');
+    const nuevo: PerfilInterno = {
+      id: Math.max(...perfiles.map((x) => x.id)) + 1,
+      nombre,
+      departamento: dep.nombre,
+      activo: true,
+      versiones: [{ version: 1, permisos: [...new Set(claves)] }],
+      marca: 1,
+    };
+    perfiles.push(nuevo);
+    registrar('PERFIL_CREADO', null, {
+      justificacion: d.motivo.trim(),
+      detalle: { idPerfil: nuevo.id, nombre, idDepartamento: dep.id, version: 1 },
+    });
+    return perfilDetalle(nuevo);
+  },
+
+  async cambiarEstadoPerfil(id, activo, motivo, marca) {
+    await espera();
+    exigirAdmin();
+    const p = perfiles.find((x) => x.id === id);
+    if (!p) throw new ErrorApi('ERR-06', 'El perfil no existe.', 404);
+    if (!activo && !motivo.trim()) throw faltanCampos();
+    if (!activo && personas.some((x) => x.estado === 'ACTIVO' && x.asignaciones.some((a) => a.idPerfil === id)))
+      throw new ErrorApi(
+        'ERR-06',
+        'El perfil tiene colaboradores asignados. Quíteselo o asígneles otro perfil antes de desactivarlo.',
+        409,
+      );
+    if (activo && !departamentos.some((d) => d.nombre === p.departamento && d.activo))
+      throw new ErrorApi('ERR-06', 'El departamento del perfil está desactivado. Actívelo primero.');
+    if (marca !== String(p.marca)) throw conflicto();
+    p.activo = activo;
+    p.marca++;
+    registrar(activo ? 'PERFIL_ACTIVADO' : 'PERFIL_DESACTIVADO', null, {
+      justificacion: motivo.trim() || undefined,
+      detalle: { idPerfil: id, version: ultima(p).version },
+    });
+    return perfilDetalle(p);
+  },
+
+  async listarDepartamentos() {
+    await espera(150);
+    exigirAdmin();
+    return [...departamentos]
+      .sort((a, b) => Number(b.activo) - Number(a.activo) || a.nombre.localeCompare(b.nombre))
+      .map(conPerfiles);
+  },
+
+  async crearDepartamento(nombreEscrito) {
+    await espera();
+    exigirAdmin();
+    const nombre = nombreLimpio(nombreEscrito);
+    if (!nombre || nombre.length > 100)
+      throw new ErrorApi('ERR-03', 'Escriba el nombre del departamento (hasta 100 caracteres).');
+    if (departamentos.some((d) => d.nombre.toLowerCase() === nombre.toLowerCase()))
+      throw new ErrorApi('ERR-06', 'Ya existe un departamento con ese nombre.', 409);
+    const nuevo = { id: Math.max(...departamentos.map((d) => d.id)) + 1, nombre, activo: true };
+    departamentos.push(nuevo);
+    registrar('DEPARTAMENTO_CREADO', null, { detalle: { idDepartamento: nuevo.id, nombre } });
+    return conPerfiles(nuevo);
+  },
+
+  async renombrarDepartamento(id, nombreEscrito) {
+    await espera();
+    exigirAdmin();
+    const nombre = nombreLimpio(nombreEscrito);
+    if (!nombre || nombre.length > 100)
+      throw new ErrorApi('ERR-03', 'Escriba el nombre del departamento (hasta 100 caracteres).');
+    const d = departamentos.find((x) => x.id === id);
+    if (!d) throw new ErrorApi('ERR-06', 'El departamento no existe.', 404);
+    if (departamentos.some((x) => x.id !== id && x.nombre.toLowerCase() === nombre.toLowerCase()))
+      throw new ErrorApi('ERR-06', 'Ya existe un departamento con ese nombre.', 409);
+    const anterior = d.nombre;
+    for (const p of perfiles) if (p.departamento === anterior) p.departamento = nombre;
+    d.nombre = nombre;
+    registrar('DEPARTAMENTO_RENOMBRADO', null, { detalle: { idDepartamento: id, anterior, nombre } });
+  },
+
+  async cambiarEstadoDepartamento(id, activo, motivo) {
+    await espera();
+    exigirAdmin();
+    const d = departamentos.find((x) => x.id === id);
+    if (!d) throw new ErrorApi('ERR-06', 'El departamento no existe.', 404);
+    if (!activo && !motivo.trim()) throw faltanCampos();
+    if (!activo && conPerfiles(d).perfilesVigentes > 0)
+      throw new ErrorApi(
+        'ERR-06',
+        'El departamento tiene perfiles vigentes. Desactive o mueva esos perfiles antes de desactivarlo.',
+        409,
+      );
+    d.activo = activo;
+    registrar(activo ? 'DEPARTAMENTO_ACTIVADO' : 'DEPARTAMENTO_DESACTIVADO', null, {
+      justificacion: motivo.trim() || undefined,
+      detalle: { idDepartamento: id },
+    });
   },
 
   async consultarBitacora(f) {

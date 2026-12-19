@@ -448,3 +448,6 @@ input.solo-lectura {
 .tabla-bitacora .btn {
   white-space: nowrap;
 }
+.acciones > .mut {
+  align-self: center;
+}

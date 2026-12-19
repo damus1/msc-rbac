@@ -18,7 +18,7 @@ export function Solicitudes() {
     try {
       const [s, p] = await Promise.all([api.listarSolicitudes(), api.listarPerfiles()]);
       setLista(s);
-      setPerfiles(p);
+      setPerfiles(p.filter((x) => x.activo)); // solo los perfiles vigentes se pueden asignar (ERR-06)
     } catch (err) {
       setLista(null);
       setErrorCarga(err);

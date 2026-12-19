@@ -62,6 +62,23 @@ export interface CambioDePerfil {
   marca: string;
 }
 
+/** Datos para crear un perfil nuevo (HU07). Queda en la versión 1. */
+export interface NuevoPerfil {
+  nombre: string;
+  idDepartamento: number;
+  permisos: { idSistema: number; idPerfilLegado: number }[];
+  motivo: string;
+}
+
+/** Un departamento del catálogo propio (HU06). */
+export interface Departamento {
+  id: number;
+  nombre: string;
+  activo: boolean;
+  /** Perfiles vigentes del departamento: mientras haya alguno, no se puede desactivar. */
+  perfilesVigentes: number;
+}
+
 export type EstadoColaborador = 'ACTIVO' | 'DESACTIVADO';
 
 export interface ColaboradorResumen {
@@ -214,11 +231,22 @@ export interface Api {
   quitarPerfil(usuario: string, idPerfil: number, marca: string): Promise<void>;
   darDeBaja(usuario: string, motivo: string, marca: string): Promise<void>;
   compararColaboradores(a: string, b: string): Promise<Comparacion>;
-  clonarPerfiles(origen: string, destino: string, motivo: string, ticket: string): Promise<void>;
+  /** HU08: copia al destino los perfiles elegidos de la referencia (nunca las excepciones). */
+  clonarPerfiles(origen: string, destino: string, motivo: string, ticket: string, perfiles: number[]): Promise<void>;
   listarExcepciones(estado: EstadoExcepcion | 'TODAS'): Promise<Excepcion[]>;
   solicitarExcepcion(datos: NuevaExcepcion): Promise<void>;
   aprobarExcepcion(id: number): Promise<void>;
   rechazarExcepcion(id: number, motivo: string): Promise<void>;
+
+  // Perfiles y departamentos (HU07, HU06)
+  crearPerfil(datos: NuevoPerfil): Promise<PerfilDetalle>;
+  /** Activa o desactiva un perfil. Desactivar exige motivo y que nadie lo tenga asignado (CP-27). */
+  cambiarEstadoPerfil(id: number, activo: boolean, motivo: string, marca: string): Promise<PerfilDetalle>;
+  listarDepartamentos(): Promise<Departamento[]>;
+  crearDepartamento(nombre: string): Promise<Departamento>;
+  renombrarDepartamento(id: number, nombre: string): Promise<void>;
+  /** Activa o desactiva un departamento. Desactivar exige motivo y que no tenga perfiles vigentes. */
+  cambiarEstadoDepartamento(id: number, activo: boolean, motivo: string): Promise<void>;
 
   // Bitácora (HU04)
   consultarBitacora(filtro: FiltroBitacora): Promise<PaginaBitacora>;

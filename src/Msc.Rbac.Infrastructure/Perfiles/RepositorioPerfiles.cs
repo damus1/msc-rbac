@@ -24,6 +24,25 @@ public enum ResultadoVersion
     Conflicto,        // ERR-05
     PermisoInvalido   // ERR-03
 }
+/// <summary>Cómo terminó la creación de un perfil (HU07).</summary>
+public enum ResultadoCreacion
+{
+    Correcta,
+    DepartamentoNoVigente, // ERR-06
+    NombreRepetido,        // ERR-06
+    PermisoInvalido        // ERR-03
+}
+
+/// <summary>Cómo terminó un cambio de estado de un perfil (HU07).</summary>
+public enum ResultadoEstadoPerfil
+{
+    Correcto,
+    NoExiste,              // ERR-06 (404)
+    TieneAsignados,        // ERR-06 (CP-27)
+    DepartamentoNoVigente, // ERR-06
+    Conflicto              // ERR-05
+}
+
 /// <summary>Lee los perfiles corporativos de rbac.perfil.</summary>
 public sealed class RepositorioPerfiles(FabricaConexiones conexiones)
 {
@@ -222,5 +241,124 @@ public sealed class RepositorioPerfiles(FabricaConexiones conexiones)
         {
             return ResultadoVersion.PermisoInvalido;
         }
+    }
+    public const int LargoMaximoNombre = 100;
+
+    /// <summary>
+    /// Crea un perfil nuevo en su versión 1 (HU07): nombre único dentro del departamento, departamento activo y al
+    /// menos un permiso del catálogo. Todo o nada, con su evento en la bitácora.
+    /// </summary>
+    public async Task<(ResultadoCreacion Resultado, int Id)> CrearAsync(
+        string nombre, int idDepartamento, string permisosJson, string motivo, string operador, CancellationToken ct)
+    {
+        const string sql = """
+            SET NOCOUNT ON;
+            SET XACT_ABORT ON;
+            BEGIN TRAN;
+
+            -- 1. El departamento tiene que existir y estar activo; el nombre, ser único en él
+            IF NOT EXISTS (SELECT 1 FROM rbac.departamento WHERE id_departamento = @departamento AND activo = 1)
+            BEGIN ROLLBACK; SELECT 'DEPARTAMENTO', 0; RETURN; END
+            IF EXISTS (SELECT 1 FROM rbac.perfil WITH (UPDLOCK, HOLDLOCK)
+                       WHERE id_departamento = @departamento AND nombre = @nombre)
+            BEGIN ROLLBACK; SELECT 'REPETIDO', 0; RETURN; END
+
+            -- 2. El perfil, su versión 1 y sus permisos
+            INSERT rbac.perfil (id_departamento, nombre, version_actual) VALUES (@departamento, @nombre, 1);
+            DECLARE @id int = SCOPE_IDENTITY();
+            INSERT rbac.perfil_version (id_perfil, version, creada_por) VALUES (@id, 1, @operador);
+            INSERT rbac.perfil_version_permiso (id_perfil, version, dc_sistema, dc_perfil)
+            SELECT DISTINCT @id, 1, j.idSistema, j.idPerfilLegado
+            FROM OPENJSON(@permisos) WITH (idSistema int, idPerfilLegado int) j;
+
+            -- 3. El evento en la bitácora
+            INSERT rbac.evento_auditoria (id_operacion, tipo_evento, id_operador, id_colaborador, justificacion, detalle)
+            VALUES (NEWID(), 'PERFIL_CREADO', @operador, NULL, @motivo,
+                    CONCAT(N'{"idPerfil":', @id, N',"nombre":"', STRING_ESCAPE(@nombre, 'json'),
+                           N'","idDepartamento":', @departamento, N',"version":1}'));
+            COMMIT;
+            SELECT 'OK', @id;
+            """;
+
+        await using var cn = conexiones.Crear();
+        await cn.OpenAsync(ct);
+        await using var cmd = new SqlCommand(sql, cn);
+        cmd.Parameters.AddWithValue("@nombre", nombre);
+        cmd.Parameters.AddWithValue("@departamento", idDepartamento);
+        cmd.Parameters.AddWithValue("@permisos", permisosJson);
+        cmd.Parameters.AddWithValue("@motivo", motivo);
+        cmd.Parameters.AddWithValue("@operador", operador);
+
+        try
+        {
+            await using var lector = await cmd.ExecuteReaderAsync(ct);
+            await lector.ReadAsync(ct);
+            return lector.GetString(0) switch
+            {
+                "DEPARTAMENTO" => (ResultadoCreacion.DepartamentoNoVigente, 0),
+                "REPETIDO" => (ResultadoCreacion.NombreRepetido, 0),
+                _ => (ResultadoCreacion.Correcta, lector.GetInt32(1)),
+            };
+        }
+        catch (SqlException ex) when (ex.Number == 547) // un permiso que no existe en el catálogo
+        {
+            return (ResultadoCreacion.PermisoInvalido, 0);
+        }
+    }
+
+    /// <summary>
+    /// Activa o desactiva un perfil (HU07). Nunca se borra (RI-08). No se desactiva mientras alguien lo tenga
+    /// asignado (CP-27): primero se le quita a esas personas o se les cambia de perfil.
+    /// </summary>
+    public async Task<ResultadoEstadoPerfil> CambiarEstadoAsync(
+        int idPerfil, bool activo, string? motivo, byte[] marca, string operador, CancellationToken ct)
+    {
+        const string sql = """
+            SET NOCOUNT ON;
+            SET XACT_ABORT ON;
+            BEGIN TRAN;
+
+            DECLARE @departamento int, @version int;
+            SELECT @departamento = id_departamento, @version = version_actual
+            FROM rbac.perfil WITH (UPDLOCK, HOLDLOCK) WHERE id_perfil = @id;
+            IF @departamento IS NULL BEGIN ROLLBACK; SELECT 'NOEXISTE'; RETURN; END
+
+            IF @activo = 0 AND EXISTS (
+                SELECT 1 FROM rbac.asignacion_perfil a
+                JOIN rbac.colaborador c ON c.id_colaborador = a.id_colaborador
+                WHERE a.id_perfil = @id AND a.fecha_fin IS NULL AND c.estado = 'ACTIVO')
+            BEGIN ROLLBACK; SELECT 'ASIGNADO'; RETURN; END
+
+            IF @activo = 1 AND NOT EXISTS (SELECT 1 FROM rbac.departamento WHERE id_departamento = @departamento AND activo = 1)
+            BEGIN ROLLBACK; SELECT 'DEPARTAMENTO'; RETURN; END
+
+            -- La marca evita pisar un cambio de otro administrador (T-17)
+            UPDATE rbac.perfil SET activo = @activo WHERE id_perfil = @id AND fila_version = @marca;
+            IF @@ROWCOUNT = 0 BEGIN ROLLBACK; SELECT 'CONFLICTO'; RETURN; END
+
+            INSERT rbac.evento_auditoria (id_operacion, tipo_evento, id_operador, id_colaborador, justificacion, detalle)
+            VALUES (NEWID(), IIF(@activo = 1, 'PERFIL_ACTIVADO', 'PERFIL_DESACTIVADO'), @operador, NULL, @motivo,
+                    CONCAT(N'{"idPerfil":', @id, N',"version":', @version, N'}'));
+            COMMIT;
+            SELECT 'OK';
+            """;
+
+        await using var cn = conexiones.Crear();
+        await cn.OpenAsync(ct);
+        await using var cmd = new SqlCommand(sql, cn);
+        cmd.Parameters.AddWithValue("@id", idPerfil);
+        cmd.Parameters.AddWithValue("@activo", activo);
+        cmd.Parameters.AddWithValue("@motivo", (object?)motivo ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("@marca", marca);
+        cmd.Parameters.AddWithValue("@operador", operador);
+
+        return (string?)await cmd.ExecuteScalarAsync(ct) switch
+        {
+            "NOEXISTE" => ResultadoEstadoPerfil.NoExiste,
+            "ASIGNADO" => ResultadoEstadoPerfil.TieneAsignados,
+            "DEPARTAMENTO" => ResultadoEstadoPerfil.DepartamentoNoVigente,
+            "CONFLICTO" => ResultadoEstadoPerfil.Conflicto,
+            _ => ResultadoEstadoPerfil.Correcto,
+        };
     }
 }

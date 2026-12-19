@@ -6,6 +6,7 @@ import { ErrorDeCarga } from '../componentes/ErrorDeCarga';
 
 // Pantalla 6 · Comparar y clonar (HU07, T-18). Compara los permisos de dos personas y copia los perfiles de la
 // referencia al destino. Nunca copia excepciones. Exige motivo y ticket (ERR-03); no permite la misma persona (ERR-07).
+// HU08: el operador elige cuáles perfiles de la referencia se copian (por defecto, todos).
 export function Comparar() {
   const [personas, setPersonas] = useState<ColaboradorResumen[]>([]);
   const [a, setA] = useState('');
@@ -13,6 +14,7 @@ export function Comparar() {
   const [resultado, setResultado] = useState<Comparacion | null>(null);
   const [motivo, setMotivo] = useState('');
   const [ticket, setTicket] = useState('');
+  const [elegidos, setElegidos] = useState<Set<number>>(new Set());
   const [aviso, setAviso] = useState<EstadoAviso | null>(null);
 
   const [errorCarga, setErrorCarga] = useState<unknown>(null);
@@ -32,7 +34,9 @@ export function Comparar() {
   async function comparar(e?: FormEvent) {
     e?.preventDefault();
     try {
-      setResultado(await api.compararColaboradores(a, b));
+      const r = await api.compararColaboradores(a, b);
+      setResultado(r);
+      setElegidos(new Set(r.a.perfiles.map((p) => p.idPerfil)));
       setAviso(null);
     } catch (err) {
       setResultado(null);
@@ -42,7 +46,7 @@ export function Comparar() {
 
   async function clonar() {
     try {
-      await api.clonarPerfiles(a, b, motivo, ticket);
+      await api.clonarPerfiles(a, b, motivo, ticket, [...elegidos]);
       setAviso(avisoOk(`Se copiaron los perfiles de ${a} a ${b}. Las excepciones no se copian.`));
       setMotivo('');
       setTicket('');
@@ -137,6 +141,32 @@ export function Comparar() {
           </p>
 
           <h3>Clonar perfiles en {resultado.b.nombre}</h3>
+          {resultado.a.perfiles.length === 0 ? (
+            <p className="mut">La referencia no tiene perfiles que copiar.</p>
+          ) : (
+            <fieldset className="lista-casillas">
+              <legend>Perfiles que se copian (las excepciones nunca se copian)</legend>
+              {resultado.a.perfiles.map((p) => {
+                const yaLoTiene = resultado.b.perfiles.some((x) => x.idPerfil === p.idPerfil);
+                return (
+                  <label key={p.idPerfil} className="casilla">
+                    <input
+                      type="checkbox"
+                      checked={elegidos.has(p.idPerfil)}
+                      onChange={() => {
+                        const nuevo = new Set(elegidos);
+                        if (nuevo.has(p.idPerfil)) nuevo.delete(p.idPerfil);
+                        else nuevo.add(p.idPerfil);
+                        setElegidos(nuevo);
+                      }}
+                    />
+                    {p.nombre} v{p.version}
+                    {yaLoTiene && <span className="mut"> · el destino ya lo tiene</span>}
+                  </label>
+                );
+              })}
+            </fieldset>
+          )}
           <div className="fila">
             <label className="crece">
               Motivo (obligatorio)
@@ -150,7 +180,7 @@ export function Comparar() {
               Ticket (obligatorio)
               <input value={ticket} onChange={(e) => setTicket(e.target.value)} placeholder="Ej.: TI-1234" />
             </label>
-            <button className="btn verde" onClick={clonar}>
+            <button className="btn verde" onClick={clonar} disabled={elegidos.size === 0}>
               Clonar perfiles
             </button>
           </div>

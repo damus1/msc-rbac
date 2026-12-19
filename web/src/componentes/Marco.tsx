@@ -6,6 +6,7 @@ export type Vista =
   | 'colaboradores'
   | 'comparar'
   | 'perfiles'
+  | 'departamentos'
   | 'excepciones'
   | 'bitacora'
   | 'mis-permisos';
@@ -23,6 +24,7 @@ const MENU: { vista: Vista; texto: string; soloAdmin: boolean }[] = [
   { vista: 'colaboradores', texto: 'Colaboradores', soloAdmin: true },
   { vista: 'comparar', texto: 'Comparar y clonar', soloAdmin: true },
   { vista: 'perfiles', texto: 'Perfiles', soloAdmin: true },
+  { vista: 'departamentos', texto: 'Departamentos', soloAdmin: true },
   { vista: 'excepciones', texto: 'Excepciones', soloAdmin: true },
   { vista: 'bitacora', texto: 'Bitácora', soloAdmin: true },
   { vista: 'mis-permisos', texto: 'Mis permisos', soloAdmin: false },

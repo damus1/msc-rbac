@@ -6,6 +6,7 @@ import { ActivarCuenta } from './paginas/ActivarCuenta';
 import { Bitacora } from './paginas/Bitacora';
 import { Colaboradores } from './paginas/Colaboradores';
 import { Comparar } from './paginas/Comparar';
+import { Departamentos } from './paginas/Departamentos';
 import { Excepciones } from './paginas/Excepciones';
 import { Ingreso } from './paginas/Ingreso';
 import { MisPermisos } from './paginas/MisPermisos';
@@ -145,6 +146,7 @@ export default function App() {
         {vista === 'colaboradores' && <Colaboradores />}
         {vista === 'comparar' && <Comparar />}
         {vista === 'perfiles' && <Perfiles />}
+        {vista === 'departamentos' && <Departamentos />}
         {vista === 'excepciones' && <Excepciones sesion={sesion} />}
         {vista === 'bitacora' && <Bitacora />}
         {vista === 'mis-permisos' && <MisPermisos />}
